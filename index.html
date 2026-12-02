@@ -2229,22 +2229,24 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
             sorted_tiers = sorted(tiers, key=lambda t: t['min_trips'])
             # Guarantee: the highest tier reached sets a TOTAL guaranteed amount (tiers replace,
             # never sum); payout is the top-up needed to reach it, never negative.
-            def guarantee_amount_for(n):
-                amount = 0.0
+            def guarantee_tier_for(n):
+                amount, tier_trips = 0.0, 0
                 for t in sorted_tiers:
                     if n >= t['min_trips']:
-                        amount = t['reward']
-                return amount
+                        amount, tier_trips = t['reward'], t['min_trips']
+                return amount, tier_trips
 
-            per_drv['guarantee_amount'] = per_drv['projected_trips'].apply(guarantee_amount_for)
-            # Earnings must match the projected trips, not the historical ones: with an
-            # incrementality factor != 1 the driver is assumed to do projected_trips, so what
-            # they'd already have earned is avg earnings per trip x projected_trips.
+            tier_hit = per_drv['projected_trips'].apply(guarantee_tier_for)
+            per_drv['guarantee_amount'] = tier_hit.str[0]
+            # The guarantee covers only the trips the tier asks for (validated against Lima
+            # 2026-11-30, campaign 17022722: S/90 for 6 trips paid 514 drivers / S/10,280 real
+            # vs 511 / S/10,258 here), so what is netted is avg earnings per trip x the tier's
+            # trips, not x every trip the driver did in the window.
             avg_earn = np.where(
                 per_drv['total_trips'] > 0, per_drv['total_earnings'] / per_drv['total_trips'], 0.0
             )
-            projected_earnings = avg_earn * per_drv['projected_trips'].to_numpy()
-            per_drv['payout'] = (per_drv['guarantee_amount'] - projected_earnings).clip(lower=0)
+            guaranteed_trips_earnings = avg_earn * tier_hit.str[1].to_numpy(dtype=float)
+            per_drv['payout'] = (per_drv['guarantee_amount'] - guaranteed_trips_earnings).clip(lower=0)
 
         elif incentive_type == 'multiplier':
             # Multiplier: each tier is a STAGE and its trips are the number of trips that stage
@@ -2402,8 +2404,6 @@ def opt_prepare(trips_json, cohort_json, city, hour_offset, snapshot_ref_date,
     earn = per_drv['total_earnings'].to_numpy(dtype=float)
     _OPT['projected'] = np.floor(trips * float(incrementality_factor)).astype(np.int64)
     _OPT['avg_earnings'] = np.where(trips > 0, earn / np.where(trips > 0, trips, 1.0), 0.0)
-    # Guarantee top-up is measured against earnings of the PROJECTED trips (see run_dxgy_pipeline).
-    _OPT['earnings'] = _OPT['avg_earnings'] * _OPT['projected']
 
     total_trips_sum = float(trips.sum())
     return json.dumps({
@@ -2420,9 +2420,13 @@ def opt_cost(tiers_json, incentive_type, multiplier_mode='complete'):
     n = _OPT['projected']
     if incentive_type == 'guarantee':
         amount = np.zeros(len(n))
+        tier_trips = np.zeros(len(n))
         for t in sorted(tiers, key=lambda t: t['min_trips']):
-            amount = np.where(n >= t['min_trips'], float(t['reward']), amount)
-        payout = np.clip(amount - _OPT['earnings'], 0, None)
+            reached = n >= t['min_trips']
+            amount = np.where(reached, float(t['reward']), amount)
+            tier_trips = np.where(reached, float(t['min_trips']), tier_trips)
+        # Net only the earnings of the tier's trips (see run_dxgy_pipeline).
+        payout = np.clip(amount - _OPT['avg_earnings'] * tier_trips, 0, None)
     elif incentive_type == 'multiplier':
         payout = np.zeros(len(n))
         prev_cum = 0
