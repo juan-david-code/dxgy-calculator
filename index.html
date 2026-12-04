@@ -217,7 +217,7 @@
 <div class="wrap">
   <h1 class="title">Calculadora de incentivos</h1>
   <div class="top-bar-row">
-    <button type="button" id="openCartModalBtn" class="secondary city-gear-btn">🛒 Carrito Magellan (<span id="cartCount">0</span>)</button>
+    <button type="button" id="openCartModalBtn" class="secondary city-gear-btn">🛒 Carrito Magellan (<span id="cartCount">0</span>)<span id="cartBurnBadge" class="muted" style="margin-left:6px;"></span></button>
     <button type="button" id="openHistoryModalBtn" class="secondary city-gear-btn">🗂 Historial</button>
     <button type="button" id="openTargetGroupModalBtn" class="secondary city-gear-btn">🎯 Target groups</button>
     <button type="button" id="openTncModalBtn" class="secondary city-gear-btn">📄 T&amp;Cs por ciudad</button>
@@ -562,6 +562,10 @@
       <input type="text" id="remarkInput" style="width:120px;" placeholder="@LYH">
       <span class="muted">Se autocompleta según los cohorts marcados en el reporte de arriba; editable.</span>
     </div>
+    <div id="cartEditBanner" class="meta-line" style="display:none; font-weight:600;">
+      ✎ Editando un incentivo del carrito.
+      <button type="button" id="cancelCartEditBtn" class="secondary" style="padding:3px 10px; margin:0 0 0 8px;">Cancelar edición</button>
+    </div>
     <button id="addToCartBtn">🛒 Agregar incentivo al carrito</button>
     <div id="cartAddStatus" class="meta-line"></div>
     </div>
@@ -595,13 +599,16 @@
     <div class="meta-line">Cada fila se convierte en una fila de la plantilla de Magellan al descargar. Queda guardado en este navegador hasta que lo consolides.</div>
     <table>
       <thead>
-        <tr><th></th><th>Tipo</th><th>Ciudad</th><th>Event Type</th><th>Reward Period</th><th>Event Period</th><th>Push1_Send Time</th><th>Target Group</th><th>Remark</th><th>Event Rules</th></tr>
+        <tr><th></th><th>Tipo</th><th>Ciudad</th><th>Event Type</th><th>Reward Period</th><th>Event Period</th><th>Push1_Send Time</th><th>Target Group</th><th>Remark</th><th>Burn est.</th><th>Event Rules</th></tr>
       </thead>
       <tbody id="cartTbody"></tbody>
     </table>
     <div id="cartEmptyMsg" class="meta-line" style="display:none;">El carrito está vacío. Configura un incentivo arriba y dale "Agregar incentivo al carrito".</div>
+    <div id="cartBurnTotal" class="meta-line" style="font-weight:600;"></div>
     <div class="row-inline" style="margin-top:14px;">
       <button id="clearCartBtn" class="secondary">Vaciar carrito</button>
+      <button type="button" id="loadPlanBtn" class="secondary">📂 Cargar plan guardado</button>
+      <input type="file" id="loadPlanFileInput" accept=".csv" multiple style="display:none;">
       <button id="downloadCartBtn">⬇ Consolidar y descargar plantilla</button>
     </div>
     <div class="row-inline" style="margin-top:8px;">
@@ -609,6 +616,55 @@
       <span id="planFolderLabel" class="muted"></span>
     </div>
     <div class="meta-line">Al descargar, se guarda también una copia del plan (burn estimado, win rate, tiers) en esa carpeta para el tracker de incentivos. Elige SMARTWORK › 009 Trackers y Utilidades › Planes DxGy.</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="loadPlanModalOverlay">
+  <div class="modal-box" style="max-width:1100px;">
+    <div class="modal-header">
+      <span>Cargar plan guardado al carrito</span>
+      <button type="button" id="closeLoadPlanModalBtn" class="modal-close">&times;</button>
+    </div>
+    <div class="meta-line">Elige incentivos de los planes ya descargados, indica el nuevo día (o rango) del Reward Period y se agregan al carrito con el burn recalculado sobre los trips y cohorts que tengas cargados. Después puedes editarlos desde el carrito.</div>
+    <div class="top-controls">
+      <div class="control-box">
+        <div class="row-inline" style="margin:0;">
+          <button type="button" id="loadPlanFolderBtn" class="secondary" style="margin:0;">📁 Leer carpeta del plan</button>
+          <button type="button" id="loadPlanFilesBtn" class="secondary" style="margin:0;">📄 Elegir archivo(s) CSV</button>
+        </div>
+      </div>
+      <div class="control-box">
+        <div class="row-inline" style="margin:0;"><label>Ciudad</label>
+          <select id="loadPlanCitySelect"></select>
+        </div>
+      </div>
+    </div>
+    <div class="meta-line" id="loadPlanStatus"></div>
+    <table>
+      <thead>
+        <tr><th></th><th>Ciudad</th><th>Tipo</th><th>Reward Period original</th><th>Franjas</th><th>Tiers</th><th>Cohorts</th><th>Burn original</th><th>Archivo</th></tr>
+      </thead>
+      <tbody id="loadPlanTbody"></tbody>
+    </table>
+    <div class="top-controls" style="margin-top:12px;">
+      <div class="control-box">
+        <div class="row-inline" style="margin:0;"><label>Nuevo Reward Period</label>
+          <input type="text" id="loadPlanDateInput" style="width:200px;" placeholder="Un día o un rango">
+        </div>
+      </div>
+      <div class="control-box">
+        <div class="row-inline" style="margin:0;"><label>Baseline para el burn</label>
+          <select id="loadPlanBaselineMode">
+            <option value="weekday">Mismo día de la semana (automático)</option>
+            <option value="marked">Las fechas marcadas en "Fechas incluidas"</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="row-inline" style="margin-top:10px;">
+      <button type="button" id="loadPlanAddBtn">🛒 Agregar al carrito con el nuevo día</button>
+      <span id="loadPlanAddStatus" class="muted"></span>
+    </div>
   </div>
 </div>
 
@@ -913,6 +969,10 @@ const PLAN_COLUMNS = [
   'plan_id', 'batch_id', 'downloaded_at', 'city', 'city_id', 'incentive_type', 'event_type',
   'reward_start', 'reward_end', 'event_period', 'target_group', 'remark', 'cohorts',
   'title', 'currency', 'forecast_burn', 'win_rate', 'incrementality', 'tiers_json', 'event_rules',
+  // Appended later so a saved plan can be loaded back into the cart ("Cargar plan guardado").
+  // Always keep new columns at the end: the tracker reads this CSV by column name.
+  'hour_ranges_json', 'multiplier_mode', 'ratio_of_control',
+  'push1_send_time', 'push1_content', 'push2_send_time', 'push2_content',
 ];
 
 // City for the Magellan cart is never independently picked — it always mirrors the city
@@ -1276,8 +1336,34 @@ function saveCart() {
   try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(CART)); } catch (e) { /* non-fatal */ }
 }
 
+// Every cart item gets a stable id so the Edit button can find it again after the cart changes.
+function newCartId() { return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+CART.forEach(it => { if (!it.cartId) it.cartId = newCartId(); });
+
+// Sum of the estimated burn of everything in the cart, one total per currency (a cart can mix
+// cities). Items without a calculated burn are counted apart so the total isn't read as complete.
+function cartBurnSummary() {
+  const byCurrency = {};
+  let missing = 0;
+  CART.forEach(it => {
+    const snap = it.snapshot || {};
+    if (snap.forecastBurn === null || snap.forecastBurn === undefined) { missing++; return; }
+    const cur = snap.currency || '';
+    byCurrency[cur] = (byCurrency[cur] || 0) + snap.forecastBurn;
+  });
+  const text = Object.entries(byCurrency).map(([cur, v]) => `${fmtMoney(v)} ${cur}`.trim()).join(' + ');
+  return { byCurrency, missing, text };
+}
+
 function updateCartCount() {
   document.getElementById('cartCount').textContent = CART.length;
+  const s = cartBurnSummary();
+  document.getElementById('cartBurnBadge').textContent = s.text ? `· Burn ${s.text}${s.missing ? '*' : ''}` : '';
+  const totalEl = document.getElementById('cartBurnTotal');
+  if (!CART.length) { totalEl.textContent = ''; return; }
+  totalEl.textContent = s.text
+    ? `Burn estimado total del carrito: ${s.text}` + (s.missing ? ` — sin contar ${s.missing} incentivo(s) sin burn calculado.` : '')
+    : `Ningún incentivo del carrito tiene burn calculado (${s.missing}).`;
 }
 
 function renderCart() {
@@ -1285,9 +1371,19 @@ function renderCart() {
   tbody.innerHTML = '';
   document.getElementById('cartEmptyMsg').style.display = CART.length ? 'none' : '';
   CART.forEach((item, i) => {
+    const snap = item.snapshot || {};
+    const hasBurn = snap.forecastBurn !== null && snap.forecastBurn !== undefined;
+    const burnCell = hasBurn
+      ? `${fmtMoney(snap.forecastBurn)} ${escHtml(snap.currency || '')}`
+      : '<span class="muted" title="No había cohorts marcados o cálculo hecho al agregarlo">sin burn</span>';
+    const editing = item.cartId === EDITING_CART_ID;
     const tr = document.createElement('tr');
+    if (editing) tr.style.outline = '2px solid var(--accent, #f60)';
     tr.innerHTML = `
-      <td class="checkbox-cell"><button type="button" class="secondary cart-remove-btn" data-idx="${i}" style="padding:4px 10px; margin:0;">✕</button></td>
+      <td class="checkbox-cell" style="white-space:nowrap;">
+        <button type="button" class="cart-edit-btn" data-id="${escHtml(item.cartId)}" style="padding:4px 10px; margin:0;">✎ Editar</button>
+        <button type="button" class="secondary cart-remove-btn" data-id="${escHtml(item.cartId)}" style="padding:4px 10px; margin:0 0 0 4px;">✕</button>
+      </td>
       <td>${MAGELLAN_TYPE_LABEL[item.incentiveType]}</td>
       <td>${item.city}</td>
       <td>${item.eventType}</td>
@@ -1296,20 +1392,57 @@ function renderCart() {
       <td>${item.push1SendTime}</td>
       <td>${item.targetGroup}</td>
       <td>${item.remark || '-'}</td>
+      <td style="white-space:nowrap;">${burnCell}</td>
       <td style="text-align:left; font-size:11px;">${item.eventRules}</td>
     `;
     tbody.appendChild(tr);
   });
   tbody.querySelectorAll('.cart-remove-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      CART.splice(parseInt(btn.dataset.idx), 1);
+      const idx = CART.findIndex(it => it.cartId === btn.dataset.id);
+      if (idx === -1) return;
+      if (CART[idx].cartId === EDITING_CART_ID) endCartEdit();
+      CART.splice(idx, 1);
       saveCart();
       renderCart();
-      updateCartCount();
+    });
+  });
+  tbody.querySelectorAll('.cart-edit-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = CART.find(it => it.cartId === btn.dataset.id);
+      if (item) startCartEdit(item);
     });
   });
   updateCartCount();
 }
+
+// Editing a cart item loads it back into the calculator (same as Historial › Editar); the next
+// "Guardar cambios" replaces that item in place instead of adding a new one.
+let EDITING_CART_ID = null;
+
+function refreshCartEditUi() {
+  const editing = EDITING_CART_ID !== null;
+  document.getElementById('cartEditBanner').style.display = editing ? '' : 'none';
+  document.getElementById('addToCartBtn').textContent = editing ? '💾 Guardar cambios en el carrito' : '🛒 Agregar incentivo al carrito';
+}
+
+function endCartEdit() {
+  EDITING_CART_ID = null;
+  refreshCartEditUi();
+}
+
+function startCartEdit(item) {
+  EDITING_CART_ID = item.cartId;
+  loadIncentiveIntoEditor(item);
+  refreshCartEditUi();
+  renderCart();
+}
+
+document.getElementById('cancelCartEditBtn').addEventListener('click', () => {
+  endCartEdit();
+  renderCart();
+  document.getElementById('cartAddStatus').textContent = 'Edición cancelada: el incentivo del carrito quedó como estaba.';
+});
 
 document.getElementById('addToCartBtn').addEventListener('click', () => {
   const cityId = DETECTED_CITY;
@@ -1371,13 +1504,29 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
     winRate = inCohort ? rows.reduce((a, r) => a + r.n_drv_earned, 0) / inCohort : null;
   }
 
-  CART.push({
+  const incrementality = parseFloat(document.getElementById('incrementalityInput').value) || 1;
+  const editIdx = EDITING_CART_ID ? CART.findIndex(it => it.cartId === EDITING_CART_ID) : -1;
+  let burnNote = '';
+  if (editIdx !== -1 && forecastBurn === null) {
+    // No fresh calculation available: keep the old burn only if nothing that drives it changed.
+    const old = CART[editIdx].snapshot || {};
+    const same = JSON.stringify([old.tiers, old.hourRanges, old.incrementality, old.multiplierMode])
+      === JSON.stringify([tiers, hourRanges, incrementality, INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null]);
+    if (same && old.forecastBurn !== null && old.forecastBurn !== undefined) {
+      forecastBurn = old.forecastBurn; winRate = old.winRate;
+    } else {
+      burnNote = ' Ojo: quedó sin burn calculado (sube trips/cohorts y calcula antes de guardar para recalcularlo).';
+    }
+  }
+
+  const newItem = {
+    cartId: editIdx !== -1 ? CART[editIdx].cartId : newCartId(),
     snapshot: {
       tiers,
       hourRanges,
-      incrementality: parseFloat(document.getElementById('incrementalityInput').value) || 1,
+      incrementality,
       multiplierMode: INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null,
-      cohorts: checkedCohorts,
+      cohorts: checkedCohorts.length || editIdx === -1 ? checkedCohorts : (CART[editIdx].snapshot.cohorts || []),
       forecastBurn,
       winRate,
       currency: document.getElementById('currencyInput').value || '',
@@ -1397,15 +1546,24 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
     push2Content,
     remark,
     eventRules: formatEventRules(INCENTIVE_TYPE, tiers),
-  });
+  };
+  if (editIdx !== -1) {
+    CART[editIdx] = newItem;
+    endCartEdit();
+  } else {
+    CART.push(newItem);
+  }
   saveCart();
   renderCart();
-  document.getElementById('cartAddStatus').textContent = `Agregado al carrito (${CART.length} en total).`;
+  document.getElementById('cartAddStatus').textContent = (editIdx !== -1
+    ? `Cambios guardados en el carrito (${CART.length} en total).`
+    : `Agregado al carrito (${CART.length} en total).`) + burnNote;
 });
 
 document.getElementById('clearCartBtn').addEventListener('click', () => {
   if (!CART.length) return;
   CART = [];
+  endCartEdit();
   saveCart();
   renderCart();
 });
@@ -1444,6 +1602,13 @@ function planItem(item, batchId, downloadedAt, i) {
     incrementality: snap.incrementality ?? '',
     tiers_json: JSON.stringify(snap.tiers || []),
     event_rules: item.eventRules,
+    hour_ranges_json: JSON.stringify(snap.hourRanges || []),
+    multiplier_mode: snap.multiplierMode || '',
+    ratio_of_control: item.ratioOfControl ?? '',
+    push1_send_time: item.push1SendTime || '',
+    push1_content: item.push1Content || '',
+    push2_send_time: item.push2SendTime || '',
+    push2_content: item.push2Content || '',
   };
 }
 
@@ -1733,6 +1898,7 @@ function loadIncentiveIntoEditor(rec) {
   }
 
   closeHistoryModal();
+  closeCartModal();
   document.getElementById('dxgyTierWrap').closest('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const targetReady = TARGET_MODE === 'list' ? DRV_LIST_ROWS.length > 0 : COHORT_ROWS.length > 0;
@@ -1783,6 +1949,7 @@ document.getElementById('downloadCartBtn').addEventListener('click', () => {
   const queued = queuePlan(downloaded);
 
   CART = [];
+  endCartEdit();
   saveCart();
   renderCart();
   document.querySelectorAll('.cohort-check').forEach(c => { if (c.checked) c.click(); });
@@ -1826,6 +1993,371 @@ document.getElementById('choosePlanFolderBtn').addEventListener('click', async (
 });
 
 refreshPlanFolderLabel();
+
+// ---------- Load a saved plan into the cart ----------
+// Reads plan_*.csv files (the copies written on download), lets you pick incentives and a new
+// Reward Period, and adds them to the cart with the burn recomputed over the trips + cohorts that
+// are loaded right now. The calculator's own state (tiers, cohorts checked, last report) is not touched.
+let LOADED_PLAN_ITEMS = [];
+let loadPlanDatePicker = null;
+
+// Minimal RFC-4180 reader: quoted cells, doubled quotes, newlines inside quotes, BOM.
+function parseCsvText(text) {
+  const rows = [];
+  let row = [], cell = '', inQuotes = false;
+  const endRow = () => { row.push(cell); cell = ''; if (row.some(c => c !== '')) rows.push(row); row = []; };
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; } else inQuotes = false;
+      } else cell += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      endRow();
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) endRow();
+  return rows;
+}
+
+// Calendar-day math on "YYYY-MM-DD" strings in UTC, so DST never shifts a day.
+function ymdMs(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }
+function addDaysYmd(s, n) {
+  const d = new Date(ymdMs(s) + n * 86400000);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+function daysBetweenYmd(a, b) { return Math.round((ymdMs(b) - ymdMs(a)) / 86400000); }
+function weekdayOfYmd(s) { return new Date(ymdMs(s)).getUTCDay(); }
+const WEEKDAY_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+// "YYYY-MM-DD HH:MM" moved by n days (push send times keep their time of day).
+function shiftDateTimeDays(dt, n) {
+  if (!dt) return '';
+  const [d, t] = dt.split(' ');
+  return addDaysYmd(d, n) + (t ? ' ' + t : '');
+}
+
+// "06:00-09:59,15:00-18:59" -> [[6,9],[15,18]] (older plans don't carry hour_ranges_json).
+function hourRangesFromEventPeriod(ep) {
+  return String(ep || '').split(',').map(r => {
+    const [a, b] = r.split('-');
+    return [parseInt(a, 10), parseInt(b, 10)];
+  }).filter(r => !isNaN(r[0]) && !isNaN(r[1]));
+}
+
+function planRecordToItem(rec, fileName) {
+  const typeKey = Object.keys(MAGELLAN_TYPE_LABEL).find(k => MAGELLAN_TYPE_LABEL[k] === rec.incentive_type || MAGELLAN_EVENT_TYPE[k] === rec.event_type);
+  if (!typeKey || !rec.reward_start) return null;
+  let tiers;
+  try { tiers = JSON.parse(rec.tiers_json); } catch (e) { return null; }
+  if (!Array.isArray(tiers) || !tiers.length) return null;
+  let hourRanges = [];
+  try { if (rec.hour_ranges_json) hourRanges = JSON.parse(rec.hour_ranges_json); } catch (e) { /* fall back below */ }
+  if (!Array.isArray(hourRanges) || !hourRanges.length) hourRanges = hourRangesFromEventPeriod(rec.event_period);
+  if (!hourRanges.length) return null;
+  const num = v => (v === '' || v === undefined ? null : (isNaN(parseFloat(v)) ? null : parseFloat(v)));
+  return {
+    file: fileName,
+    downloadedAt: rec.downloaded_at || '',
+    incentiveType: typeKey,
+    city: rec.city,
+    cityId: rec.city_id,
+    eventType: rec.event_type || MAGELLAN_EVENT_TYPE[typeKey],
+    rewardStart: rec.reward_start,
+    rewardEnd: rec.reward_end || rec.reward_start,
+    eventPeriod: rec.event_period,
+    targetGroup: rec.target_group,
+    remark: rec.remark || '',
+    title: rec.title || '',
+    eventRules: rec.event_rules,
+    ratioOfControl: num(rec.ratio_of_control),
+    push1SendTime: rec.push1_send_time || '',
+    push1Content: rec.push1_content || '',
+    push2SendTime: rec.push2_send_time || '',
+    push2Content: rec.push2_content || '',
+    snapshot: {
+      tiers,
+      hourRanges,
+      incrementality: num(rec.incrementality) || 1,
+      multiplierMode: typeKey === 'multiplier' ? (rec.multiplier_mode || 'complete') : null,
+      cohorts: rec.cohorts ? rec.cohorts.split('|').filter(Boolean) : [],
+      forecastBurn: num(rec.forecast_burn),
+      winRate: num(rec.win_rate),
+      currency: rec.currency || '',
+    },
+  };
+}
+
+async function ingestPlanFiles(files) {
+  const status = document.getElementById('loadPlanStatus');
+  status.textContent = 'Leyendo planes...';
+  const items = [];
+  let badFiles = 0;
+  for (const f of files) {
+    try {
+      const rows = parseCsvText(await f.text());
+      if (rows.length < 2) continue;
+      const head = rows[0];
+      rows.slice(1).forEach(r => {
+        const rec = {};
+        head.forEach((h, i) => { rec[h.trim()] = r[i] ?? ''; });
+        const it = planRecordToItem(rec, f.name);
+        if (it) items.push(it);
+      });
+    } catch (e) { badFiles++; }
+  }
+  items.sort((a, b) => (b.downloadedAt || '').localeCompare(a.downloadedAt || ''));
+  LOADED_PLAN_ITEMS = items;
+
+  const citySel = document.getElementById('loadPlanCitySelect');
+  const cities = [...new Set(items.map(it => it.city))].sort();
+  const detectedName = DETECTED_CITY && CITY_INFO[DETECTED_CITY] ? CITY_INFO[DETECTED_CITY].name : null;
+  citySel.innerHTML = '<option value="">Todas las ciudades</option>' + cities.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+  if (detectedName && cities.includes(detectedName)) citySel.value = detectedName;
+  renderLoadPlanTable();
+  status.textContent = items.length
+    ? `${items.length} incentivo(s) leídos de ${files.length} archivo(s).` + (badFiles ? ` ${badFiles} archivo(s) no se pudieron leer.` : '')
+    : `No encontré incentivos en ${files.length} archivo(s) (¿son plan_*.csv?).` + (badFiles ? ` ${badFiles} no se pudieron leer.` : '');
+}
+
+function renderLoadPlanTable() {
+  const city = document.getElementById('loadPlanCitySelect').value;
+  const tbody = document.getElementById('loadPlanTbody');
+  const rows = LOADED_PLAN_ITEMS.map((p, i) => ({ p, i })).filter(({ p }) => !city || p.city === city);
+  tbody.innerHTML = rows.slice(0, 300).map(({ p, i }) => {
+    const burn = p.snapshot.forecastBurn !== null ? `${fmtMoney(p.snapshot.forecastBurn)} ${escHtml(p.snapshot.currency)}` : '-';
+    const period = p.rewardStart === p.rewardEnd ? p.rewardStart : `${p.rewardStart} → ${p.rewardEnd}`;
+    return `<tr>
+      <td class="checkbox-cell"><input type="checkbox" class="load-plan-check" data-idx="${i}"></td>
+      <td>${escHtml(p.city)}</td>
+      <td>${MAGELLAN_TYPE_LABEL[p.incentiveType]}</td>
+      <td>${period}</td>
+      <td>${escHtml(p.eventPeriod)}</td>
+      <td style="text-align:left; font-size:11px;">${describeTiers({ incentiveType: p.incentiveType, snapshot: p.snapshot })}</td>
+      <td style="text-align:left; font-size:11px;">${escHtml(p.snapshot.cohorts.join(', '))}</td>
+      <td>${burn}</td>
+      <td style="font-size:11px;">${escHtml(p.file)}</td>
+    </tr>`;
+  }).join('') + (rows.length > 300 ? `<tr><td colspan="9" class="muted">Mostrando los 300 más recientes de ${rows.length}; filtra por ciudad.</td></tr>` : '');
+  const all = document.getElementById('loadPlanCheckAll');
+  if (all) all.checked = false;
+}
+
+// Baseline local dates for a new Reward Period: for every day of the period, the most recent loaded
+// date with the same weekday (a fully covered date is preferred over a partial one). Returns
+// {dates, missing, partial}; a weekday with no data at all ends up in `missing`.
+function weekdayBaselineDates(startYmd, endYmd) {
+  const entries = localDateEntries();
+  const dates = [], missing = [], partial = [];
+  for (let d = startYmd, n = 0; d <= endYmd && n < 62; d = addDaysYmd(d, 1), n++) {
+    const wd = weekdayOfYmd(d);
+    const sameDay = entries.filter(e => weekdayOfYmd(e.date) === wd);
+    const full = sameDay.filter(e => e.hours >= 24);
+    const pick = (full.length ? full : sameDay).slice(-1)[0];
+    if (!pick) { missing.push(WEEKDAY_ES[wd]); continue; }
+    if (pick.hours < 24) partial.push(`${pick.date} (${pick.hours}/24 h)`);
+    if (!dates.includes(pick.date)) dates.push(pick.date);
+  }
+  return { dates, missing, partial };
+}
+
+function runPipelineForPlanItem(ctx, p, baselineDates) {
+  const fn = pyodide.globals.get('run_dxgy_pipeline');
+  try {
+    const res = JSON.parse(fn(
+      ctx.tripsJson, ctx.cohortJson, DETECTED_CITY, ctx.hourOffset, ctx.snapshotRef,
+      JSON.stringify(p.snapshot.hourRanges), JSON.stringify(p.snapshot.tiers), p.snapshot.incrementality,
+      JSON.stringify(baselineDates), p.incentiveType, p.snapshot.multiplierMode || 'complete'
+    ));
+    if (res.error) throw new Error(res.error);
+    return res.report;
+  } finally { fn.destroy(); }
+}
+
+function openLoadPlanModal() {
+  if (!loadPlanDatePicker) {
+    loadPlanDatePicker = flatpickr('#loadPlanDateInput', {
+      mode: 'range', dateFormat: 'Y-m-d', altInput: true, altFormat: 'Y-m-d', locale: { rangeSeparator: ' -> ' },
+    });
+    const th = document.querySelector('#loadPlanModalOverlay thead th');
+    th.innerHTML = '<input type="checkbox" id="loadPlanCheckAll" title="Marcar todos los visibles">';
+    document.getElementById('loadPlanCheckAll').addEventListener('change', e => {
+      document.querySelectorAll('#loadPlanTbody .load-plan-check').forEach(c => { c.checked = e.target.checked; });
+    });
+  }
+  document.getElementById('loadPlanModalOverlay').classList.add('open');
+}
+function closeLoadPlanModal() { document.getElementById('loadPlanModalOverlay').classList.remove('open'); }
+document.getElementById('loadPlanBtn').addEventListener('click', openLoadPlanModal);
+document.getElementById('closeLoadPlanModalBtn').addEventListener('click', closeLoadPlanModal);
+document.getElementById('loadPlanModalOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'loadPlanModalOverlay') closeLoadPlanModal();
+});
+document.getElementById('loadPlanCitySelect').addEventListener('change', renderLoadPlanTable);
+
+document.getElementById('loadPlanFilesBtn').addEventListener('click', () => document.getElementById('loadPlanFileInput').click());
+document.getElementById('loadPlanFileInput').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) await ingestPlanFiles(files);
+});
+
+document.getElementById('loadPlanFolderBtn').addEventListener('click', async () => {
+  const status = document.getElementById('loadPlanStatus');
+  if (!planFolderSupported) {
+    status.textContent = 'Este navegador no permite leer una carpeta (usa Chrome o Edge) — usa "Elegir archivo(s) CSV".';
+    return;
+  }
+  let dir = null;
+  try {
+    const stored = await planDbGet('folder');
+    dir = stored ? await planFolderWithPermission() : await choosePlanFolder();
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    status.textContent = 'No se pudo abrir la carpeta: ' + (e && e.message ? e.message : e);
+    return;
+  }
+  if (!dir) {
+    status.textContent = 'Sin permiso para leer la carpeta del plan. Vuelve a intentarlo y acepta el permiso del navegador.';
+    return;
+  }
+  const files = [];
+  try {
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind === 'file' && /^plan_.*\.csv$/i.test(name)) files.push(await handle.getFile());
+    }
+  } catch (e) {
+    status.textContent = 'No se pudo leer la carpeta: ' + (e && e.message ? e.message : e);
+    return;
+  }
+  if (!files.length) {
+    status.textContent = `No hay archivos plan_*.csv en la carpeta ${dir.name}.`;
+    return;
+  }
+  await ingestPlanFiles(files);
+});
+
+document.getElementById('loadPlanAddBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('loadPlanAddBtn');
+  const status = document.getElementById('loadPlanAddStatus');
+  const chosen = [...document.querySelectorAll('#loadPlanTbody .load-plan-check:checked')].map(c => LOADED_PLAN_ITEMS[Number(c.dataset.idx)]);
+  if (!chosen.length) { status.innerHTML = '<span class="error">Marca al menos un incentivo.</span>'; return; }
+  const picked = loadPlanDatePicker ? loadPlanDatePicker.selectedDates : [];
+  if (!picked.length) { status.innerHTML = '<span class="error">Elige el nuevo día (o rango) del Reward Period.</span>'; return; }
+  const fmt = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const newStart = fmt(picked[0]);
+  const newEnd = picked[1] ? fmt(picked[1]) : null;
+  const mode = document.getElementById('loadPlanBaselineMode').value;
+
+  const targetReady = TARGET_MODE === 'list' ? DRV_LIST_ROWS.length > 0 : COHORT_ROWS.length > 0;
+  const dataReady = !!(pyodide && TRIPS_ROWS.length && targetReady && DETECTED_CITY);
+  const warnings = new Set();
+  if (!dataReady) warnings.add('No hay trips + cohorts cargados (o el motor aún no está listo): los incentivos entran al carrito sin burn recalculado.');
+
+  btn.disabled = true;
+  status.textContent = 'Agregando...';
+  let ctx = null;
+  if (dataReady) {
+    ctx = {
+      tripsJson: JSON.stringify(TRIPS_ROWS),
+      cohortJson: JSON.stringify(TARGET_MODE === 'list' ? buildSyntheticCohortRows(DRV_LIST_ROWS, DETECTED_CITY) : COHORT_ROWS),
+      hourOffset: (CITY_INFO[DETECTED_CITY] && CITY_INFO[DETECTED_CITY].hour_offset) || 0,
+      snapshotRef: document.getElementById('snapshotRefInput').value,
+    };
+  }
+
+  let added = 0, withoutBurn = 0, missingPush = 0;
+  for (const p of chosen) {
+    const origLen = daysBetweenYmd(p.rewardStart, p.rewardEnd) + 1;
+    const start = newStart;
+    const end = newEnd || addDaysYmd(newStart, origLen - 1);
+    const newLen = daysBetweenYmd(start, end) + 1;
+    if (newLen !== origLen) warnings.add(`El Reward Period nuevo dura ${newLen} día(s) y el original ${origLen}: los tiers son acumulados por periodo, revisa que tenga sentido.`);
+
+    const shift = daysBetweenYmd(p.rewardStart, start);
+    let push1 = shiftDateTimeDays(p.push1SendTime, shift);
+    if (!push1) {
+      const startHour = earliestEventPeriodStartHour(p.eventPeriod);
+      push1 = startHour === null ? '' : `${start} ${pad2(Math.max(0, startHour - 1))}:00`;
+      missingPush++;
+    }
+
+    const snap = { ...p.snapshot, tiers: JSON.parse(JSON.stringify(p.snapshot.tiers)), hourRanges: p.snapshot.hourRanges.map(r => [...r]), cohorts: [...p.snapshot.cohorts], forecastBurn: null, winRate: null };
+    let burnReason = null;
+    if (!dataReady) burnReason = 'sin trips/cohorts cargados';
+    else if (String(p.cityId) !== String(DETECTED_CITY)) burnReason = `los trips cargados son de otra ciudad que ${p.city}`;
+    else {
+      let baseline;
+      if (mode === 'marked') {
+        baseline = getSelectedDates();
+        if (!baseline.length) burnReason = 'no hay fechas marcadas en "Fechas incluidas"';
+      } else {
+        const w = weekdayBaselineDates(start, end);
+        baseline = w.dates;
+        if (w.missing.length) burnReason = `no hay trips de ${[...new Set(w.missing)].join(', ')} en la data cargada`;
+        w.partial.forEach(x => warnings.add(`Baseline con cobertura parcial: ${x}.`));
+      }
+      if (!burnReason) {
+        try {
+          await new Promise(r => setTimeout(r, 0)); // let the "Agregando..." status paint
+          const report = runPipelineForPlanItem(ctx, p, baseline);
+          const rows = report.filter(r => p.snapshot.cohorts.includes(r.cohort));
+          const absent = p.snapshot.cohorts.filter(c => !report.some(r => r.cohort === c));
+          if (absent.length) warnings.add(`Cohorts que no existen en el archivo cargado: ${absent.join(', ')}.`);
+          if (rows.length) {
+            snap.forecastBurn = rows.reduce((a, r) => a + r.total_cost, 0);
+            const inCohort = rows.reduce((a, r) => a + r.n_drv_in_cohort, 0);
+            snap.winRate = inCohort ? rows.reduce((a, r) => a + r.n_drv_earned, 0) / inCohort : null;
+            snap.currency = document.getElementById('currencyInput').value || snap.currency;
+          } else burnReason = 'ninguno de sus cohorts está en el archivo cargado';
+          if (mode === 'weekday' && !burnReason) warnings.add('Burn recalculado con el mismo día de la semana más reciente de la data cargada.');
+        } catch (err) {
+          burnReason = 'error del cálculo: ' + err.message;
+        }
+      }
+    }
+    if (burnReason) { withoutBurn++; warnings.add(`Sin burn recalculado en algún incentivo: ${burnReason}.`); }
+
+    CART.push({
+      cartId: newCartId(),
+      snapshot: snap,
+      incentiveType: p.incentiveType,
+      city: p.city,
+      cityId: p.cityId,
+      eventType: p.eventType,
+      rewardPeriod: start === end ? start : `${start}~${end}`,
+      eventPeriod: p.eventPeriod,
+      targetGroup: p.targetGroup,
+      ratioOfControl: p.ratioOfControl ?? (parseFloat(document.getElementById('ratioControlInput').value) || 0),
+      push1SendTime: push1,
+      push1Content: p.push1Content || (MAGELLAN_BOILERPLATE[p.incentiveType] || {}).push1_content || '',
+      title: p.title,
+      push2SendTime: shiftDateTimeDays(p.push2SendTime, shift),
+      push2Content: p.push2Content,
+      remark: p.remark,
+      eventRules: p.eventRules,
+    });
+    added++;
+  }
+  saveCart();
+  renderCart();
+  btn.disabled = false;
+
+  if (missingPush) warnings.add(`${missingPush} incentivo(s) vienen de planes anteriores sin Push 1 guardado: puse el horario por defecto y el texto de ejemplo, revísalos con ✎ Editar.`);
+  warnings.add('Revisa el título y el texto del push si mencionan el día de la semana (se copian tal cual del plan).');
+  const s = cartBurnSummary();
+  status.innerHTML = `<b>${added} incentivo(s) agregados al carrito</b>` + (s.text ? ` · Burn total del carrito: ${escHtml(s.text)}` : '') +
+    (withoutBurn ? ` (${withoutBurn} sin burn)` : '') + ' · <a href="#" id="loadPlanOpenCartLink">Abrir carrito</a>' +
+    '<ul style="margin:6px 0 0 18px; text-align:left;">' + [...warnings].map(w => `<li>${escHtml(w)}</li>`).join('') + '</ul>';
+  document.getElementById('loadPlanOpenCartLink').addEventListener('click', (ev) => {
+    ev.preventDefault();
+    closeLoadPlanModal();
+    openCartModal();
+  });
+});
 
 // ---------- Target groups per cohort (per city) ----------
 // TARGET_GROUPS: { [cityId]: { [cohortName]: dtacId } } for single cohorts.
@@ -2995,7 +3527,7 @@ function removeMultiplierTierRow() {
   if (tbody.children.length > 1) { tbody.removeChild(tbody.lastChild); multiplierTierCount--; renumber('.tiernum', '#multiplierTierTbody'); }
 }
 
-// ---------- Per-tier TPH / RPT tags (DxGy only) ----------
+// ---------- Per-tier TPH / RPT tags (DxGy; Garantizado shows TPH + garantizado por trip) ----------
 // TPH = trips asked for in the tier / total hours available (franja hours x included days). RPT = what the
 // tier pays per NEW trip it asks for (reward / trips added over the previous tier). From tier 2
 // on, a green tag shows how many times that RPT multiplies the previous tier's RPT.
@@ -3033,14 +3565,17 @@ function setMetricTag(cell, key, cls, text) {
   tag.textContent = text;
 }
 
-// Guarantee has no RPT (a higher tier replaces the lower one instead of adding to it), so its
-// only tag is the guaranteed amount per trip: total guaranteed amount / trips needed to reach it.
-function refreshGuaranteeMetrics() {
+// Guarantee has no RPT (a higher tier replaces the lower one instead of adding to it), so it gets
+// the TPH of the trips asked (same definition as DxGy) and the guaranteed amount per trip:
+// total guaranteed amount / trips needed to reach it.
+function refreshGuaranteeMetrics(hours) {
   let cumulative = 0;
   document.querySelectorAll('#guaranteeTierTbody tr').forEach(tr => {
     cumulative += parseFloat(tr.querySelector('.guarantee-tier-min').value) || 0;
     const amount = parseFloat(tr.querySelector('.guarantee-tier-amount').value) || 0;
+    const tripsCell = tr.querySelector('.guarantee-tier-min').closest('td');
     const cell = tr.querySelector('.guarantee-tier-amount').closest('td');
+    setMetricTag(tripsCell, 'tph', 'orange', hours > 0 && cumulative > 0 ? 'TPH ' + fmtTagNumber(cumulative / hours) : null);
     setMetricTag(cell, 'perTrip', 'orange', cumulative > 0 && amount > 0 ? 'Garant./trip ' + fmtTagNumber(amount / cumulative) : null);
   });
   const totalEl = document.getElementById('guaranteeTripsTotal');
@@ -3051,10 +3586,10 @@ function refreshGuaranteeMetrics() {
 }
 
 function refreshTierMetrics() {
-  refreshGuaranteeMetrics();
   // Total hours drivers have to hit the tier = franja hours per day x number of included days
   // (1 when no trips are loaded yet, so the tags still work on a blank page).
   const hours = franjaHoursCovered() * Math.max(1, getSelectedDates().length);
+  refreshGuaranteeMetrics(hours);
   const totalEl = document.getElementById('tierRewardTotal');
   if (totalEl) {
     const sum = [...document.querySelectorAll('#tierTbody .tier-reward')].reduce((a, i) => a + (parseFloat(i.value) || 0), 0);
