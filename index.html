@@ -3137,12 +3137,19 @@ function refreshCalcButton() {
 }
 
 // ---------- Target mode: standard cohort snapshot, or an ad hoc drv_id list ----------
-// A drv_id list is treated internally as one synthetic cohort ("Lista cargada") so it flows
-// through the exact same aggregation/report/cart pipeline as a real cohort file — no separate
-// code path needed downstream.
+// A drv_id list is treated internally as one synthetic cohort so it flows through the exact same
+// aggregation/report/cart pipeline as a real cohort file — no separate code path needed downstream.
+// The cohort is named after the uploaded file (without extension); "Lista cargada" is the fallback.
 let TARGET_MODE = 'cohort';
 let DRV_LIST_ROWS = []; // [{drv_id}]
 const SYNTHETIC_LIST_COHORT_NAME = 'Lista cargada';
+let DRV_LIST_COHORT_NAME = SYNTHETIC_LIST_COHORT_NAME;
+
+// '|' separates cohorts in the plan file, so it can't be part of a cohort name.
+function cohortNameFromFile(fileName) {
+  const stem = String(fileName || '').replace(/\.[^.]+$/, '').replace(/\|/g, '-').trim();
+  return stem || SYNTHETIC_LIST_COHORT_NAME;
+}
 
 function buildSyntheticCohortRows(drvListRows, cityId) {
   const anyDate = new Date().toISOString().slice(0, 10);
@@ -3150,7 +3157,7 @@ function buildSyntheticCohortRows(drvListRows, cityId) {
     snapshot_date: anyDate,
     drv_id: r.drv_id,
     city: cityId,
-    cohort: SYNTHETIC_LIST_COHORT_NAME,
+    cohort: DRV_LIST_COHORT_NAME,
   }));
 }
 
@@ -3431,11 +3438,13 @@ document.getElementById('drvListInput').addEventListener('change', async (e) => 
 
     const uniqueIds = [...new Set(rows.map(r => r.drv_id))];
     DRV_LIST_ROWS = uniqueIds.map(drv_id => ({ drv_id }));
+    DRV_LIST_COHORT_NAME = cohortNameFromFile(file.name);
 
     document.getElementById('drvListStatus').textContent =
-      `Cargados ${DRV_LIST_ROWS.length.toLocaleString()} drv_id únicos.`;
+      `Cargados ${DRV_LIST_ROWS.length.toLocaleString()} drv_id únicos (cohort: ${DRV_LIST_COHORT_NAME}).`;
   } catch (err) {
     DRV_LIST_ROWS = [];
+    DRV_LIST_COHORT_NAME = SYNTHETIC_LIST_COHORT_NAME;
     document.getElementById('drvListStatus').innerHTML = `<span class="error">Error: ${err.message}</span>`;
   }
   refreshCalcButton();
