@@ -402,10 +402,6 @@
       <div class="row-inline"><label>Reward por ronda</label>
         <input type="number" id="streakRewardInput" value="20" min="0" step="0.5" style="width:80px;">
       </div>
-      <div class="row-inline"><label>Muestra del cohort (%)</label>
-        <input type="number" id="streakSampleInput" value="10" min="1" max="100" step="1" style="width:80px;">
-        <span class="muted">Piloto: el burn del reporte se escala a este % del cohort (aleatorio).</span>
-      </div>
       <div class="meta-line" id="streakDataNote" style="margin-top:6px;"></div>
     </div>
 
@@ -1294,7 +1290,6 @@ function streakInputs() {
   return {
     n: Math.max(1, Math.floor(parseFloat(document.getElementById('streakTripsInput').value) || 0)),
     reward: parseFloat(document.getElementById('streakRewardInput').value) || 0,
-    sample: Math.min(100, Math.max(0, parseFloat(document.getElementById('streakSampleInput').value) || 0)),
   };
 }
 
@@ -1558,9 +1553,8 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
   if (editIdx !== -1 && forecastBurn === null) {
     // No fresh calculation available: keep the old burn only if nothing that drives it changed.
     const old = CART[editIdx].snapshot || {};
-    const same = JSON.stringify([old.tiers, old.hourRanges, old.incrementality, old.multiplierMode, old.streakSample ?? null])
-      === JSON.stringify([tiers, hourRanges, incrementality, INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null,
-        INCENTIVE_TYPE === 'streak' ? streakInputs().sample : null]);
+    const same = JSON.stringify([old.tiers, old.hourRanges, old.incrementality, old.multiplierMode])
+      === JSON.stringify([tiers, hourRanges, incrementality, INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null]);
     if (same && old.forecastBurn !== null && old.forecastBurn !== undefined) {
       forecastBurn = old.forecastBurn; winRate = old.winRate;
     } else {
@@ -1575,7 +1569,6 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
       hourRanges,
       incrementality,
       multiplierMode: INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null,
-      streakSample: INCENTIVE_TYPE === 'streak' ? streakInputs().sample : null,
       cohorts: checkedCohorts.length || editIdx === -1 ? checkedCohorts : (CART[editIdx].snapshot.cohorts || []),
       forecastBurn,
       winRate,
@@ -1650,9 +1643,7 @@ function planItem(item, batchId, downloadedAt, i) {
     forecast_burn: snap.forecastBurn ?? '',
     win_rate: snap.winRate ?? '',
     incrementality: snap.incrementality ?? '',
-    tiers_json: JSON.stringify(item.incentiveType === 'streak' && snap.streakSample != null
-      ? (snap.tiers || []).map(t => ({ ...t, sample_pct: snap.streakSample }))
-      : (snap.tiers || [])),
+    tiers_json: JSON.stringify(snap.tiers || []),
     event_rules: item.eventRules,
     hour_ranges_json: JSON.stringify(snap.hourRanges || []),
     multiplier_mode: snap.multiplierMode || '',
@@ -1814,8 +1805,7 @@ function describeTiers(rec) {
   const t = (rec.snapshot && rec.snapshot.tiers) || [];
   const cur = (rec.snapshot && rec.snapshot.currency) || '';
   if (rec.incentiveType === 'streak') {
-    const samp = rec.snapshot.streakSample;
-    return t.map(x => `${x.min_trips} viajes seguidos → ${fmtMoney(x.reward)} ${cur} por ronda${samp != null ? ` · muestra ${samp}%` : ''}`).join('<br>');
+    return t.map(x => `${x.min_trips} viajes seguidos → ${fmtMoney(x.reward)} ${cur} por ronda`).join('<br>');
   }
   if (rec.incentiveType === 'multiplier') {
     return t.map((x, i) => `${i + 1}: ${x.trips} trips · ${x.pct}% · cap ${fmtMoney(x.cap)}`).join('<br>');
@@ -1932,7 +1922,6 @@ function loadIncentiveIntoEditor(rec) {
   snap.hourRanges.forEach(h => addRangeRow(h[0], h[1]));
   document.getElementById('incrementalityInput').value = snap.incrementality;
   setTiersForType(rec.incentiveType, snap.tiers);
-  if (rec.incentiveType === 'streak' && snap.streakSample != null) document.getElementById('streakSampleInput').value = snap.streakSample;
   if (rec.incentiveType === 'multiplier') document.getElementById('multiplierModeSelect').value = snap.multiplierMode || 'complete';
 
   const p = parseRewardPeriod(rec.rewardPeriod);
@@ -2140,7 +2129,6 @@ function planRecordToItem(rec, fileName) {
       hourRanges,
       incrementality: num(rec.incrementality) || 1,
       multiplierMode: typeKey === 'multiplier' ? (rec.multiplier_mode || 'complete') : null,
-      streakSample: typeKey === 'streak' ? (parseFloat(tiers[0].sample_pct) || 100) : null,
       cohorts: rec.cohorts ? rec.cohorts.split('|').filter(Boolean) : [],
       forecastBurn: num(rec.forecast_burn),
       winRate: num(rec.win_rate),
@@ -2228,8 +2216,7 @@ function runPipelineForPlanItem(ctx, p, baselineDates) {
     const res = JSON.parse(fn(
       ctx.tripsJson, ctx.cohortJson, DETECTED_CITY, ctx.hourOffset, ctx.snapshotRef,
       JSON.stringify(p.snapshot.hourRanges), JSON.stringify(p.snapshot.tiers), p.snapshot.incrementality,
-      JSON.stringify(baselineDates), p.incentiveType, p.snapshot.multiplierMode || 'complete',
-      p.incentiveType === 'streak' ? (p.snapshot.streakSample || 100) : 100
+      JSON.stringify(baselineDates), p.incentiveType, p.snapshot.multiplierMode || 'complete'
     ));
     if (res.error) throw new Error(res.error);
     return res.report;
@@ -2799,10 +2786,8 @@ def _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date
 
 def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_date,
                        hour_ranges_json, tiers_json, incrementality_factor,
-                       selected_dates_json, incentive_type='dxgy', multiplier_mode='complete',
-                       streak_sample_pct=100):
+                       selected_dates_json, incentive_type='dxgy', multiplier_mode='complete'):
     tiers = json.loads(tiers_json)
-    scale = float(streak_sample_pct) / 100.0
     streak_meta = None
 
     built = _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date,
@@ -2909,7 +2894,7 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
             per_drv['payout_ceiling'] = per_drv['rounds_ceiling'] * reward
             per_drv['payout'] = per_drv['payout_base']
             streak_meta = {
-                'n': n_req, 'reward': reward, 'sample_pct': float(streak_sample_pct),
+                'n': n_req, 'reward': reward,
                 'has_grabs': has_grabs,
                 'agg_clean_rate': (1.0 - float(canc_v.sum()) / float(grabs_v.sum())) if grabs_v.sum() > 0 else None,
                 'drv_with_rounds': n_qual,
@@ -2953,7 +2938,7 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
                 burn_cols.append(np.minimum(t['pct'] / 100.0 * avg_e * in_stage, t['cap']))
         elif incentive_type == 'streak':
             reach_cols = [per_drv['rounds_base'].to_numpy() > 0]
-            burn_cols = [per_drv['payout_base'].to_numpy() * scale]
+            burn_cols = [per_drv['payout_base'].to_numpy()]
             tier_defs = [{'cum_trips': n_req, 'reward': reward}]
         else:
             n_proj = per_drv['projected_trips'].to_numpy()
@@ -2986,10 +2971,6 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
                               cost_ceiling=('payout_ceiling', 'sum'))
         report = per_drv.groupby('cohort', as_index=False).agg(**agg_kwargs)
         report['avg_cost_per_earner'] = report['total_cost'] / report['n_drv_earned'].replace(0, np.nan)
-        if incentive_type == 'streak':
-            # Costs are for the pilot sample; counts stay for the full cohort and avg per earner is unaffected.
-            for _c in ('total_cost', 'cost_low', 'cost_high', 'cost_ceiling'):
-                report[_c] = report[_c] * scale
 
     cohort_sizes = cohort_snapshot['cohort'].value_counts().rename('n_drv_in_cohort')
     report = report.merge(cohort_sizes, left_on='cohort', right_index=True, how='right').fillna(0)
@@ -4376,8 +4357,8 @@ async function runCalculation() {
 
   if (INCENTIVE_TYPE === 'streak') {
     const sk = streakInputs();
-    if (!(sk.reward > 0) || !(sk.sample > 0)) {
-      document.getElementById('calcStatus').innerHTML = '<span class="error">Streak: el reward por ronda y el % de muestra deben ser mayores a 0.</span>';
+    if (!(sk.reward > 0)) {
+      document.getElementById('calcStatus').innerHTML = '<span class="error">Streak: el reward por ronda debe ser mayor a 0.</span>';
       return;
     }
   }
@@ -4429,8 +4410,7 @@ async function runCalculation() {
       incrementality,
       JSON.stringify(selectedDates),
       INCENTIVE_TYPE,
-      multiplierMode(),
-      INCENTIVE_TYPE === 'streak' ? streakInputs().sample : 100
+      multiplierMode()
     );
     const result = JSON.parse(resultJson);
     fn.destroy();
@@ -4558,7 +4538,7 @@ function renderTierBreakdown() {
   const totalBurn = burn.reduce((a, b) => a + b, 0);
 
   head.innerHTML = r.incentive_type === 'streak'
-    ? '<tr><th>Ronda</th><th>Viajes por ronda</th><th>Reward por ronda</th><th># drv con al menos 1 ronda (base)</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn (base, muestra)</th><th>% del burn</th></tr>'
+    ? '<tr><th>Ronda</th><th>Viajes por ronda</th><th>Reward por ronda</th><th># drv con al menos 1 ronda (base)</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn (base)</th><th>% del burn</th></tr>'
     : r.incentive_type === 'checkin'
     ? '<tr><th>Día completado</th><th>Condición</th><th>Reward</th><th># drv que lo alcanzan</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn</th><th>% del burn</th></tr>'
     : r.incentive_type === 'multiplier'
@@ -4577,7 +4557,7 @@ function renderTierBreakdown() {
       <td>${totalBurn ? fmtPct(burn[i] / totalBurn) : '-'}</td></tr>`;
   }).join('') + `<tr><td colspan="${r.incentive_type === 'multiplier' ? 6 : 6}" style="text-align:right; font-weight:700;">Total</td><td>${fmtMoney(totalBurn)} ${currency}</td><td>${totalBurn ? '100.0%' : '-'}</td></tr>`;
   note.textContent = r.incentive_type === 'streak'
-    ? 'Streak: el burn base cuenta las rondas (viajes proyectados / N) solo de drivers con al menos 98% de aceptaciones sin cancelar; el burn ya está escalado al % de muestra. No incluye rechazos ni desconexiones (falta DAR real), así que el techo real es algo menor.'
+    ? 'Streak: el burn base cuenta las rondas (viajes proyectados / N) solo de drivers con al menos 98% de aceptaciones sin cancelar. El burn es del cohort completo; si lo envías a una muestra aleatoria, espera ese mismo % del burn. No incluye rechazos ni desconexiones (falta DAR real), así que el techo real es algo menor.'
     : r.incentive_type === 'guarantee'
     ? 'Garantizado: "lo alcanzan" cuenta drivers que llegan al tier; el burn (monto garantizado menos lo ya ganado) se atribuye al tier más alto que alcanzó cada driver.'
     : (r.incentive_type === 'multiplier' ? (r.multiplier_mode === 'per_trip' ? 'Multiplier (pago por viaje): "lo alcanzan" cuenta los drivers con al menos 1 trip dentro de la etapa; el burn es el % sobre los trips que hicieron en ella, con el tope de la etapa.' : 'Multiplier (al completar): el burn de cada etapa es el premio que pagan los drivers que la completan.')
@@ -4596,8 +4576,8 @@ function renderStreakScenarios() {
   const st = r.streak;
   const clean = st.agg_clean_rate == null ? 'sin dato' : fmtPct(st.agg_clean_rate);
   box.style.display = '';
-  box.innerHTML = `<b>Streak</b> · ${st.n} viajes por ronda · ${fmtMoney(st.reward)} ${currency} por ronda · muestra ${st.sample_pct}% del cohort<br>` +
-    `Burn en la muestra: <b>base ${fmtMoney(sum('total_cost'))}</b> | bajo ${fmtMoney(sum('cost_low'))} | alto ${fmtMoney(sum('cost_high'))} | techo ${fmtMoney(sum('cost_ceiling'))} ${currency}` +
+  box.innerHTML = `<b>Streak</b> · ${st.n} viajes por ronda · ${fmtMoney(st.reward)} ${currency} por ronda<br>` +
+    `Burn del cohort completo: <b>base ${fmtMoney(sum('total_cost'))}</b> | bajo ${fmtMoney(sum('cost_low'))} | alto ${fmtMoney(sum('cost_high'))} | techo ${fmtMoney(sum('cost_ceiling'))} ${currency}` +
     ` · sin cancelaciones de driver (agregado): ${clean}` +
     (st.has_grabs ? '' : ' · <span class="error">sin datos de cancelaciones: todo igual al techo</span>');
 }
