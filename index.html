@@ -276,6 +276,7 @@
         <button type="button" class="switch-btn" data-type="guarantee">Garantizado</button>
         <button type="button" class="switch-btn" data-type="multiplier">Multiplier</button>
         <button type="button" class="switch-btn" data-type="checkin">Check in</button>
+        <button type="button" class="switch-btn" data-type="streak">Streak</button>
       </div>
     </div>
 
@@ -392,6 +393,22 @@
       <div class="meta-line" style="margin-top:8px;">Reward máximo por driver (cumple todos los días): <b id="checkinRewardTotal">0</b></div>
     </div>
 
+    <div id="streakTierWrap" style="display:none;">
+      <div class="section-label">Streak Reward</div>
+      <div class="meta-line">N viajes consecutivos = 1 ronda, paga el reward por ronda; sin tope de rondas dentro de la ventana. La racha se rompe si el driver se desconecta, rechaza/no reclama a tiempo o cancela (antes o después de aceptar) dentro de la ronda; las cancelaciones del pasajero no cuentan. Task Validity Period = Franjas horarias; Event Period = Fechas incluidas.</div>
+      <div class="row-inline"><label>N: viajes por ronda</label>
+        <input type="number" id="streakTripsInput" value="3" min="1" step="1" style="width:80px;">
+      </div>
+      <div class="row-inline"><label>Reward por ronda</label>
+        <input type="number" id="streakRewardInput" value="20" min="0" step="0.5" style="width:80px;">
+      </div>
+      <div class="row-inline"><label>Muestra del cohort (%)</label>
+        <input type="number" id="streakSampleInput" value="10" min="1" max="100" step="1" style="width:80px;">
+        <span class="muted">Piloto: el burn del reporte se escala a este % del cohort (aleatorio).</span>
+      </div>
+      <div class="meta-line" id="streakDataNote" style="margin-top:6px;"></div>
+    </div>
+
     <div id="optModuleWrap" style="margin-top:26px; padding-top:20px; border-top:2px solid var(--line);">
     <div class="section-label" id="optCollapseToggle" style="cursor:pointer; user-select:none;">
       Optimizar por presupuesto <span id="optCollapseArrow" style="margin-left:6px;">▾</span>
@@ -467,6 +484,7 @@
   <div class="panel" id="resultsPanel" style="display:none;">
     <div class="black-bar">3. REPORTE DE COSTO POR COHORT</div>
     <div id="metaLine" class="meta-line"></div>
+    <div id="streakScenarioBox" class="meta-line" style="display:none;"></div>
 
     <div class="subtotal-bar">
       <span>Burn seleccionado (<span id="selCount">0</span> cohorts):</span>
@@ -760,6 +778,7 @@
           <button type="button" class="switch-btn active" data-type="dxgy">DxGy</button>
           <button type="button" class="switch-btn" data-type="guarantee">Garantizado</button>
           <button type="button" class="switch-btn" data-type="multiplier">Multiplier</button>
+          <button type="button" class="switch-btn" data-type="streak">Streak</button>
         </div>
       </div>
     </div>
@@ -820,6 +839,19 @@ const MAGELLAN_BOILERPLATE = {
     "push2_send_time": "",
     "push2_audience": "",
     "push2_content": ""
+  },
+  "streak": {
+      "driver_type": "Express",
+      "request_type": "Express,Set Your Fare,Entrega",
+      "star_rating": "3",
+      "title": "¡Genera hasta {{streak_amount}} EXTRA!",
+      "notes": "Términos y Condiciones\nPrograma “Genera Más”\n\n\n¿Quién organiza?\n\nDiDi Mobility Information Technology Pte. Ltd. (“DiDi”), sociedad constituida y válidamente existente de acuerdo a las leyes de Singapur, y domiciliada para estos efectos en 111 North Bridge Road #06-20 Peninsula Plaza Singapore (179098), es responsable de y presenta los Términos y Condiciones del Programa “Genera Más” ( en adelante, los “Términos y Condiciones”) y actúa como el responsable de la organización de la misma.\n\n¿Cómo funciona?\n\n1. El Programa ”Genera Más” (en adelante, el “Programa”) es un programa de recompensas para Conductores válidamente registrados en las ciudades de Perú donde la aplicación DiDi Conductor (en adelante, la “Aplicación”) se encuentre disponible (en adelante, el “Territorio”) mediante el cual los Conductores pueden acceder a diferentes actividades para generar ganancias adicionales completando retos (en adelante, las “Promociones”). Los términos en mayúscula que no estén expresamente definidos acá tendrán el significado que se les asigna en los Términos y Condiciones de Uso de DiDi Conductor.\n \n2. El Programa tendrá especificaciones que podrán consultarse en la sección “Promociones” del menú desplegable izquierdo de la Aplicación las cuales formarán parte integral y serán complementarias a los presentes Términos y Condiciones. El Conductor participante podrá visualizar las diferentes Promociones disponibles en la sección “Promociones”, así como visualizar su progreso y acceder a las condiciones específicas de cada una en el apartado “Más” dentro de la referida sección (en adelante, el “Detalle del Premio”). El Detalle del Premio solo aplicará a la Promoción correspondiente.\n\n3. Requisitos de elegibilidad: El Programa es válido para Conductores activos que tengan al menos una Promoción disponible en la sección Promociones de su Aplicación. Cada Promoción podrá tener requisitos de elegibilidad específicos los cuales podrán ser visualizados en el Detalle del Premio. Para efectos del presente Programa se entenderá que un Conductor se encuentra activo cuando i) ha completado el proceso de registro en la Aplicación entregando toda la documentación que ahí se requiere; y ii) el registro de dicha persona en dicha plataforma ha sido debidamente aprobado.\n\n4. Mecánica del Programa: Para ser acreedor al beneficio (en adelante, la “Recompensa”) de una Promoción, el Conductor participante deberá cumplir con los requisitos de elegibilidad de la Promoción así como las condiciones del reto correspondiente, los cuales se encontrarán expresamente indicados en el Detalle del Premio. \n\nCuando así esté disponible en la sección “Promociones” y el Conductor participante cumpla las condiciones para ello, el Conductor participante podrá elegir el tipo de reto que desea completar para obtener la Recompensa correspondiente.\n\nEn caso de que algún reto requiera completar una cantidad de viajes, únicamente se considerarán para efectos de la Promoción aquellos viajes válidos completados por el Conductor. Se considerarán como viajes válidos aquellos que (i) hayan comenzado y finalizado en la Aplicación; (ii) cumplan con los demás requisitos para la Promoción señalados en la los Detalles del Premio, y (ii) cumplan con los Términos y Condiciones de Uso de la Aplicación. \n\nLas Recompensas producto de completar los retos de las Promociones serán puestas a disposición del Conductor en su cuenta de la Aplicación según el tipo de Recompensa indicada en el Detalle del Premio siempre que el Conductor haya cumplido con los requisitos de elegibilidad así como la mecánica del Programa dentro de los cinco (5) días hábiles después de que complete el reto de la Promoción.\n\nMiscelaneas\n\nTodo aquel que decida participar del presente Programa entiende que los requisitos aquí establecidos son sólo para obtener la Comisión establecida en el presente Programa, y que su participación en ella es totalmente voluntaria. En consecuencia, reconoce que es libre de seguir utilizando la Aplicación fuera del Programa, para realizar sus viajes con la frecuencia y en los horarios que él libremente determine.\nLa invitación por parte de DiDi a participar del Programa es personal e intransferible.\nDiDi puede modificar estos Términos y Condiciones, así como modificar, suspender, cancelar o prorrogar el Programa, mediante previa notificación a través de los mismos medios de comunicación que usó para dar a conocer este Programa.\nDiDi se reserva el derecho a revisar cada uno de los viajes y el cumplimiento de las demás condiciones del Programa para identificar la correcta realización de las mismas en el marco del Programa. El proceso de verificación y validación de los viajes que realice DiDi puede durar hasta treinta (30) días corridos. De encontrar algún comportamiento irregular o en caso de cualquier tipo de sospecha de fraude, abuso del derecho o mala fe por parte del Conductor, DiDi se encontrará facultado a i) bloquear definitivamente  al Conductor ii) adicionalmente, excluirlos del pago de la recompensa, en caso de corresponder, con relación a su participación en el Programa. iii) cancelar la entrega de la recompensa; v) exigir responsabilidades a los participantes. Todo aquello sin perjuicio de las acciones legales que pueda iniciar DiDi.\nDiDi no realizará ninguna compensación por las pérdidas causadas a los participantes. Los medios indebidos o comportamientos tramposos incluyen, entre otros: compartir, descargar, instalar, registrar e iniciar sesión en múltiples cuentas utilizando herramientas ilegales, hacer trampas en la verificación biométrica y otros medios indebidos. La renuncia a las recompensas ofrecidas por DiDi en este Programa, cualquiera que sea la razón que la motive,  o la expiración por vencimiento de su vigencia, no dará derecho al Conductor a ningún tipo de compensación. Bajo ninguna circunstancia será canjeable por bienes de otra índole.\nPara acceder al Programa, el Conductor no puede violar los términos y condiciones ni demás reglas o políticas de DiDi Conductor. Cualquier intento de fraude o mal uso de la aplicación detectado por el sistema supondrá el bloqueo definitivo del Conductor, quien no tendrá derecho alguno a la recompensa del Programa, todo esto, sin perjuicio de las acciones legales que pueda iniciar DiDi.\nEl Conductor no deberá permitir el uso indebido de su perfil para efectos del Programa. Esto se considerará como una conducta fraudulenta conforme los presentes Términos y Condiciones.\nCaso Fortuito o Fuerza Mayor: En caso de que se presente un evento de caso fortuito o fuerza mayor que afecte el desarrollo del Programa, DiDi podrá suspender definitivamente el cumplimiento de sus obligaciones, y no incurrirá en incumplimiento de los Términos y Condiciones; lo anterior, en el entendido que DiDi realizará su mejor esfuerzo para resolver dicha causa y mitigar las pérdidas. Caso fortuito o fuerza mayor significa cualquier causa impredecible e inevitable (aun cuando sea previsible) fuera del control de DiDi que impida, afecte o demore el cumplimiento de cualquiera de sus obligaciones conforme al Programa. Dichas causas incluyen, sin limitación, terremotos, guerra, modificación de las leyes, reglamentos y políticas gubernamentales, virus de cómputo, ataques de hackers o suspensión de servicios prestados por empresas de telecomunicaciones.\nEl presente Programa está sujeto en lo que corresponde a los Términos y Condiciones de Uso de la aplicación DiDi Conductor, incluyendo y sin limitarse a ley aplicable y jurisdicción.  \nPara cualquier duda o aclaración acerca de este programa favor de remitir sus dudas y consultas a través de la aplicación de DiDi Conductor, en la opción “Ayuda”.\n© 2025 DiDi @LD",
+      "push1_send_time": "2026-12-10 06:00",
+      "push1_audience": "Drivers participating in the event",
+      "push1_content": "Completa viajes seguidos sin cancelar y genera {{streak_amount}} EXTRA por cada ronda!\n\nVálido durante {{campaign_time}} ",
+      "push2_send_time": "",
+      "push2_audience": "",
+      "push2_content": ""
   }
 };
 
@@ -954,8 +986,8 @@ const MAGELLAN_COLUMNS = [
   'Driver Level', 'Order Challenge Level', 'Exclusive Rewards for High-Level Drivers',
   'Successful Delivery Bag Check Days',
 ];
-const MAGELLAN_EVENT_TYPE = { dxgy: 'RealtimeDxGyReward', guarantee: 'GuaranteeReward', multiplier: 'Multiplier' };
-const MAGELLAN_TYPE_LABEL = { dxgy: 'DxGy', guarantee: 'Garantizado', multiplier: 'Multiplier' };
+const MAGELLAN_EVENT_TYPE = { dxgy: 'RealtimeDxGyReward', guarantee: 'GuaranteeReward', multiplier: 'Multiplier', streak: 'StreakReward' };
+const MAGELLAN_TYPE_LABEL = { dxgy: 'DxGy', guarantee: 'Garantizado', multiplier: 'Multiplier', streak: 'Streak' };
 const CART_STORAGE_KEY = 'dxgy_calc_magellan_cart_v1';
 const HISTORY_STORAGE_KEY = 'dxgy_calc_magellan_history_v1';
 const TARGET_GROUPS_STORAGE_KEY = 'dxgy_calc_target_groups_v1';
@@ -1188,6 +1220,10 @@ function formatEventRules(incentiveType, tiers) {
     const sorted = tiers; // stage order matters (each tier's trips are per stage), so never re-sort
     return sorted.map((t, i) => `Tier${i + 1}: ${t.trips}Trips*${t.pct}%ASP*Cap${t.cap}${currency} `).join(',');
   }
+  if (incentiveType === 'streak') {
+    // Magellan example: "3Trips*13.5S/ " (one rule, no "TierN:" prefix)
+    return tiers.map(t => `${t.min_trips}Trips*${t.reward}${currency} `).join(',');
+  }
   const sorted = [...tiers].sort((a, b) => a.min_trips - b.min_trips);
   return sorted.map((t, i) => `Tier${i + 1}: ${t.min_trips}Trips*${t.reward}${currency} `).join(',');
 }
@@ -1208,7 +1244,7 @@ function buildMagellanRow(item) {
     'Target Group': item.targetGroup,
     'Ratio of Control Group': item.ratioOfControl,
     'Request Type': b.request_type,
-    'AR & CR Calculation Type': '',
+    'AR & CR Calculation Type': item.incentiveType === 'streak' ? 'Full Day' : '',
     'AR': '',
     'CR': '',
     'Star Rating': b.star_rating,
@@ -1254,7 +1290,19 @@ function incrementFromCumulative(bodySel, minCls, cumulative) {
   return cumulative - existing;
 }
 
+function streakInputs() {
+  return {
+    n: Math.max(1, Math.floor(parseFloat(document.getElementById('streakTripsInput').value) || 0)),
+    reward: parseFloat(document.getElementById('streakRewardInput').value) || 0,
+    sample: Math.min(100, Math.max(0, parseFloat(document.getElementById('streakSampleInput').value) || 0)),
+  };
+}
+
 function collectCurrentTiers() {
+  if (INCENTIVE_TYPE === 'streak') {
+    const { n, reward } = streakInputs();
+    return [{ min_trips: n, reward }];
+  }
   if (INCENTIVE_TYPE === 'guarantee') {
     return readCumulativeTiers('#guaranteeTierTbody', '.guarantee-tier-min', '.guarantee-tier-amount');
   }
@@ -1510,8 +1558,9 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
   if (editIdx !== -1 && forecastBurn === null) {
     // No fresh calculation available: keep the old burn only if nothing that drives it changed.
     const old = CART[editIdx].snapshot || {};
-    const same = JSON.stringify([old.tiers, old.hourRanges, old.incrementality, old.multiplierMode])
-      === JSON.stringify([tiers, hourRanges, incrementality, INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null]);
+    const same = JSON.stringify([old.tiers, old.hourRanges, old.incrementality, old.multiplierMode, old.streakSample ?? null])
+      === JSON.stringify([tiers, hourRanges, incrementality, INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null,
+        INCENTIVE_TYPE === 'streak' ? streakInputs().sample : null]);
     if (same && old.forecastBurn !== null && old.forecastBurn !== undefined) {
       forecastBurn = old.forecastBurn; winRate = old.winRate;
     } else {
@@ -1526,6 +1575,7 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
       hourRanges,
       incrementality,
       multiplierMode: INCENTIVE_TYPE === 'multiplier' ? multiplierMode() : null,
+      streakSample: INCENTIVE_TYPE === 'streak' ? streakInputs().sample : null,
       cohorts: checkedCohorts.length || editIdx === -1 ? checkedCohorts : (CART[editIdx].snapshot.cohorts || []),
       forecastBurn,
       winRate,
@@ -1600,7 +1650,9 @@ function planItem(item, batchId, downloadedAt, i) {
     forecast_burn: snap.forecastBurn ?? '',
     win_rate: snap.winRate ?? '',
     incrementality: snap.incrementality ?? '',
-    tiers_json: JSON.stringify(snap.tiers || []),
+    tiers_json: JSON.stringify(item.incentiveType === 'streak' && snap.streakSample != null
+      ? (snap.tiers || []).map(t => ({ ...t, sample_pct: snap.streakSample }))
+      : (snap.tiers || [])),
     event_rules: item.eventRules,
     hour_ranges_json: JSON.stringify(snap.hourRanges || []),
     multiplier_mode: snap.multiplierMode || '',
@@ -1761,6 +1813,10 @@ function logCartToHistory(items) {
 function describeTiers(rec) {
   const t = (rec.snapshot && rec.snapshot.tiers) || [];
   const cur = (rec.snapshot && rec.snapshot.currency) || '';
+  if (rec.incentiveType === 'streak') {
+    const samp = rec.snapshot.streakSample;
+    return t.map(x => `${x.min_trips} viajes seguidos → ${fmtMoney(x.reward)} ${cur} por ronda${samp != null ? ` · muestra ${samp}%` : ''}`).join('<br>');
+  }
   if (rec.incentiveType === 'multiplier') {
     return t.map((x, i) => `${i + 1}: ${x.trips} trips · ${x.pct}% · cap ${fmtMoney(x.cap)}`).join('<br>');
   }
@@ -1876,6 +1932,7 @@ function loadIncentiveIntoEditor(rec) {
   snap.hourRanges.forEach(h => addRangeRow(h[0], h[1]));
   document.getElementById('incrementalityInput').value = snap.incrementality;
   setTiersForType(rec.incentiveType, snap.tiers);
+  if (rec.incentiveType === 'streak' && snap.streakSample != null) document.getElementById('streakSampleInput').value = snap.streakSample;
   if (rec.incentiveType === 'multiplier') document.getElementById('multiplierModeSelect').value = snap.multiplierMode || 'complete';
 
   const p = parseRewardPeriod(rec.rewardPeriod);
@@ -2083,6 +2140,7 @@ function planRecordToItem(rec, fileName) {
       hourRanges,
       incrementality: num(rec.incrementality) || 1,
       multiplierMode: typeKey === 'multiplier' ? (rec.multiplier_mode || 'complete') : null,
+      streakSample: typeKey === 'streak' ? (parseFloat(tiers[0].sample_pct) || 100) : null,
       cohorts: rec.cohorts ? rec.cohorts.split('|').filter(Boolean) : [],
       forecastBurn: num(rec.forecast_burn),
       winRate: num(rec.win_rate),
@@ -2170,7 +2228,8 @@ function runPipelineForPlanItem(ctx, p, baselineDates) {
     const res = JSON.parse(fn(
       ctx.tripsJson, ctx.cohortJson, DETECTED_CITY, ctx.hourOffset, ctx.snapshotRef,
       JSON.stringify(p.snapshot.hourRanges), JSON.stringify(p.snapshot.tiers), p.snapshot.incrementality,
-      JSON.stringify(baselineDates), p.incentiveType, p.snapshot.multiplierMode || 'complete'
+      JSON.stringify(baselineDates), p.incentiveType, p.snapshot.multiplierMode || 'complete',
+      p.incentiveType === 'streak' ? (p.snapshot.streakSample || 100) : 100
     ));
     if (res.error) throw new Error(res.error);
     return res.report;
@@ -2678,6 +2737,12 @@ def _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date
     local_dt = pd.to_datetime(trips_raw['date']) + pd.to_timedelta(trips_raw['hour'].astype(int) + int(hour_offset), unit='h')
     trips_raw['hour'] = local_dt.dt.hour
     trips_raw['date'] = local_dt.dt.strftime('%Y-%m-%d')
+    # Optional Streak signal (grabs = accepted orders, dri_cancels = driver cancelled after accepting).
+    # Old baselines don't have it: columns default to 0 and has_grabs stays False.
+    for _c in ('grabs', 'dri_cancels'):
+        if _c not in trips_raw.columns:
+            trips_raw[_c] = 0
+        trips_raw[_c] = pd.to_numeric(trips_raw[_c], errors='coerce').fillna(0)
 
     if selected_dates:
         trips_raw = trips_raw[trips_raw['date'].isin(selected_dates)]
@@ -2686,7 +2751,8 @@ def _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date
 
     trips = (
         trips_raw.groupby(['date', 'hour', 'drv_id'], as_index=False)
-        .agg(trips=('trips', 'sum'), earnings=('earnings', 'sum'))
+        .agg(trips=('trips', 'sum'), earnings=('earnings', 'sum'),
+             grabs=('grabs', 'sum'), dri_cancels=('dri_cancels', 'sum'))
     )
 
     cohort_city = cohort_raw[cohort_raw['city'].astype(str) == str(city)].copy()
@@ -2714,8 +2780,11 @@ def _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date
     # by_day keeps one row per driver AND date (needed by Check in, which pays per day completed).
     group_cols = ['drv_id', 'cohort', 'date'] if by_day else ['drv_id', 'cohort']
     per_drv = scoped.groupby(group_cols, as_index=False).agg(
-        total_trips=('trips', 'sum'), total_earnings=('earnings', 'sum')
+        total_trips=('trips', 'sum'), total_earnings=('earnings', 'sum'),
+        grabs=('grabs', 'sum'), dri_cancels=('dri_cancels', 'sum')
     )
+    # Streak-only rows (cancels but no completed trips) must not inflate the active-driver count.
+    per_drv = per_drv[~((per_drv['total_trips'] == 0) & ((per_drv['grabs'] + per_drv['dri_cancels']) > 0))]
 
     meta = {
         'rows_trips': int(len(trips_raw)),
@@ -2723,14 +2792,18 @@ def _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date
         'n_drv_with_trips_in_scope': int(per_drv['drv_id'].nunique()) if not per_drv.empty else 0,
         'snapshot_used': snap_date_str,
         'dup_cohort_drv': dup_count,
+        'has_grabs': bool(float(trips_raw['grabs'].sum()) > 0),
     }
     return per_drv, cohort_snapshot, meta
 
 
 def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_date,
                        hour_ranges_json, tiers_json, incrementality_factor,
-                       selected_dates_json, incentive_type='dxgy', multiplier_mode='complete'):
+                       selected_dates_json, incentive_type='dxgy', multiplier_mode='complete',
+                       streak_sample_pct=100):
     tiers = json.loads(tiers_json)
+    scale = float(streak_sample_pct) / 100.0
+    streak_meta = None
 
     built = _build_per_drv(trips_json, cohort_json, city, hour_offset, snapshot_ref_date,
                             hour_ranges_json, selected_dates_json, by_day=(incentive_type == 'checkin'))
@@ -2741,7 +2814,8 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
     tier_defs = []
     tier_stats = {}
     if per_drv.empty:
-        report = pd.DataFrame(columns=['cohort', 'n_drv_active', 'n_drv_earned', 'total_cost', 'avg_cost_per_earner'])
+        report = pd.DataFrame(columns=['cohort', 'n_drv_active', 'n_drv_earned', 'total_cost', 'avg_cost_per_earner',
+                                       'cost_low', 'cost_high', 'cost_ceiling'])
     else:
         per_drv['projected_trips'] = np.floor(per_drv['total_trips'] * float(incrementality_factor)).astype(int)
 
@@ -2810,6 +2884,39 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
                 multiplier_payout_for(n, avg_e) for n, avg_e in zip(per_drv['projected_trips'], avg_earnings)
             ]
 
+        elif incentive_type == 'streak':
+            # Streak: N consecutive clean trips = 1 round, reward per round, no cap on rounds.
+            # Ceiling = floor(projected trips / N) rounds. Survival scenarios keep a driver's rounds
+            # only if their clean rate (1 - driver cancels / accepted orders) reaches the threshold:
+            # low = 100%, base >= 98%, high >= 95%. Without grabs data they all equal the ceiling.
+            n_req = int(tiers[0]['min_trips'])
+            reward = float(tiers[0]['reward'])
+            has_grabs = bool(meta.get('has_grabs'))
+            per_drv['rounds_ceiling'] = (per_drv['projected_trips'] // n_req).astype(int)
+            grabs_v = per_drv['grabs'].to_numpy(dtype=float)
+            canc_v = per_drv['dri_cancels'].to_numpy(dtype=float)
+            clean = np.where(grabs_v > 0, 1.0 - canc_v / np.where(grabs_v > 0, grabs_v, 1.0), 1.0)
+            per_drv['clean_rate'] = np.clip(clean, 0.0, 1.0)
+            n_qual = {}
+            for name, th in (('low', 1.0), ('base', 0.98), ('high', 0.95)):
+                if has_grabs:
+                    qual = (per_drv['clean_rate'] >= th - 1e-9).to_numpy()
+                else:
+                    qual = np.ones(len(per_drv), dtype=bool)
+                per_drv['rounds_' + name] = np.where(qual, per_drv['rounds_ceiling'], 0)
+                per_drv['payout_' + name] = per_drv['rounds_' + name] * reward
+                n_qual[name] = int((per_drv['rounds_' + name] > 0).sum())
+            per_drv['payout_ceiling'] = per_drv['rounds_ceiling'] * reward
+            per_drv['payout'] = per_drv['payout_base']
+            streak_meta = {
+                'n': n_req, 'reward': reward, 'sample_pct': float(streak_sample_pct),
+                'has_grabs': has_grabs,
+                'agg_clean_rate': (1.0 - float(canc_v.sum()) / float(grabs_v.sum())) if grabs_v.sum() > 0 else None,
+                'drv_with_rounds': n_qual,
+                'drv_with_rounds_ceiling': int((per_drv['rounds_ceiling'] > 0).sum()),
+                'rounds': {k: int(per_drv['rounds_' + k].sum()) for k in ('low', 'base', 'high', 'ceiling')},
+            }
+
         else:
             # DxGy: cumulative — every tier crossed adds its flat reward.
             sorted_tiers = sorted(tiers, key=lambda t: t['min_trips'])
@@ -2844,6 +2951,10 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
                     reached = n_proj >= cum
                 reach_cols.append(reached)
                 burn_cols.append(np.minimum(t['pct'] / 100.0 * avg_e * in_stage, t['cap']))
+        elif incentive_type == 'streak':
+            reach_cols = [per_drv['rounds_base'].to_numpy() > 0]
+            burn_cols = [per_drv['payout_base'].to_numpy() * scale]
+            tier_defs = [{'cum_trips': n_req, 'reward': reward}]
         else:
             n_proj = per_drv['projected_trips'].to_numpy()
             ordered = sorted(tiers, key=lambda t: t['min_trips'])
@@ -2865,12 +2976,20 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
                     'burn': burn_m[idx].sum(axis=0).tolist(),
                 }
 
-        report = per_drv.groupby('cohort', as_index=False).agg(
+        agg_kwargs = dict(
             n_drv_active=('drv_id', 'nunique'),
             n_drv_earned=('earned_reward', 'sum'),
             total_cost=('payout', 'sum'),
         )
+        if incentive_type == 'streak':
+            agg_kwargs.update(cost_low=('payout_low', 'sum'), cost_high=('payout_high', 'sum'),
+                              cost_ceiling=('payout_ceiling', 'sum'))
+        report = per_drv.groupby('cohort', as_index=False).agg(**agg_kwargs)
         report['avg_cost_per_earner'] = report['total_cost'] / report['n_drv_earned'].replace(0, np.nan)
+        if incentive_type == 'streak':
+            # Costs are for the pilot sample; counts stay for the full cohort and avg per earner is unaffected.
+            for _c in ('total_cost', 'cost_low', 'cost_high', 'cost_ceiling'):
+                report[_c] = report[_c] * scale
 
     cohort_sizes = cohort_snapshot['cohort'].value_counts().rename('n_drv_in_cohort')
     report = report.merge(cohort_sizes, left_on='cohort', right_index=True, how='right').fillna(0)
@@ -2886,6 +3005,7 @@ def run_dxgy_pipeline(trips_json, cohort_json, city, hour_offset, snapshot_ref_d
         'meta': meta,
         'tier_defs': tier_defs,
         'tier_stats': tier_stats,
+        'streak': streak_meta,
     })
 
 
@@ -3247,13 +3367,17 @@ async function loadTripsFiles(files) {
   document.getElementById('tripsStatus').textContent = 'Leyendo archivo(s)...';
   try {
     const required = ['date', 'hour', 'drv_id', 'city', 'trips', 'earnings'];
+    // Optional Streak files (streak_*.csv) carry grabs/dri_cancels per driver-hour instead of trips/earnings.
+    const streakRequired = ['date', 'hour', 'drv_id', 'city', 'grabs', 'dri_cancels'];
+    const scanCols = [...required, 'grabs', 'dri_cancels'];
     let rows = [];
     let lastHeaderRow = [];
     for (const f of files) {
       const aoa = await parseWorkbookAOA(f);
-      const built = buildRowsFromAOA(aoa, required);
+      const built = buildRowsFromAOA(aoa, scanCols);
       lastHeaderRow = built.headerRow;
-      const missing = findMissingCols(built.headerRow, required);
+      const isStreakFile = !findMissingCols(built.headerRow, streakRequired).length && findMissingCols(built.headerRow, ['trips']).length;
+      const missing = findMissingCols(built.headerRow, isStreakFile ? streakRequired : required);
       if (missing.length) throw new Error(`Faltan columnas en '${f.name}': ${missing.join(', ')} (columnas detectadas: ${built.headerRow.filter(h => h).join(', ') || 'ninguna'})`);
       rows = rows.concat(built.rows);
     }
@@ -3265,6 +3389,8 @@ async function loadTripsFiles(files) {
       city: String(getField(r, 'city')),
       trips: Number(getField(r, 'trips')) || 0,
       earnings: Number(getField(r, 'earnings')) || 0,
+      // grabs/dri_cancels only on rows that have them, so plain trips baselines stay lean.
+      ...(getField(r, 'grabs') != null ? { grabs: Number(getField(r, 'grabs')) || 0, dri_cancels: Number(getField(r, 'dri_cancels')) || 0 } : {}),
     }));
 
     const cities = [...new Set(TRIPS_ROWS.map(r => r.city))];
@@ -3290,6 +3416,7 @@ async function loadTripsFiles(files) {
     }
 
     rebuildDateFilter(false);
+    refreshStreakDataNote();
 
     document.getElementById('tripsStatus').textContent =
       `Cargados ${files.length} archivo(s) | ${TRIPS_ROWS.length.toLocaleString()} filas | ciudad ${DETECTED_CITY} | ventana ${dmin} a ${dmax}`;
@@ -3388,14 +3515,16 @@ document.getElementById('dataFolderLoadBtn').addEventListener('click', async () 
     const cdir = await root.getDirectoryHandle(city);
     let manifest = null;
     try { manifest = JSON.parse(await (await (await cdir.getFileHandle('manifest.json')).getFile()).text()); } catch (e) { /* no manifest: fall back to file names */ }
-    let tripNames, cohortName;
+    let tripNames, cohortName, streakNames = [];
     if (manifest) {
       tripNames = (manifest.trips || []).map(t => t.file);
+      streakNames = (manifest.streak || []).map(t => t.file);
       cohortName = manifest.cohort_snapshot && manifest.cohort_snapshot.file;
     } else {
       const names = [];
       for await (const [n, h] of cdir.entries()) if (h.kind === 'file') names.push(n);
       tripNames = names.filter(n => /^trips_.*\.csv$/i.test(n)).sort();
+      streakNames = names.filter(n => /^streak_.*\.csv$/i.test(n)).sort();
       cohortName = names.find(n => /^cohort_snapshot.*\.csv$/i.test(n));
     }
     if (!tripNames.length) throw new Error(`No hay archivos de trips en ${city}/`);
@@ -3403,11 +3532,13 @@ document.getElementById('dataFolderLoadBtn').addEventListener('click', async () 
     const getF = async (n) => (await cdir.getFileHandle(n)).getFile();
     const tripFiles = [];
     for (const n of tripNames) tripFiles.push(await getF(n));
+    for (const n of streakNames) tripFiles.push(await getF(n));
     await loadTripsFiles(tripFiles);
     await loadCohortFile(await getF(cohortName));
     const label = manifest ? `baseline ${escHtml(manifest.baseline_week || '?')} | cohort ${escHtml((manifest.cohort_snapshot || {}).snapshot_date || '?')} | generado ${escHtml(manifest.generated_at || '?')}` : 'sin manifest.json';
     const note = manifest && manifest.baseline_note ? `<br><span class="error">${escHtml(manifest.baseline_note)}</span>` : '';
-    dataStatus(`<b>${escHtml(city)}</b> · ${label}${note}`);
+    const streakInfo = streakNames.length ? ` | Streak: ${streakNames.length} día(s) con grabs/cancelaciones` : ' | sin datos de Streak (el burn Streak queda en el techo)';
+    dataStatus(`<b>${escHtml(city)}</b> · ${label}${streakInfo}${note}`);
   } catch (err) { dataStatus(`<span class="error">Error: ${escHtml(err.message)}</span>`); }
 });
 
@@ -3660,6 +3791,17 @@ document.addEventListener('input', (e) => {
 
 // ---------- Incentive type switch ----------
 let INCENTIVE_TYPE = 'dxgy';
+
+// Tells Juan whether the loaded baseline carries the Streak signal (grabs / driver cancels).
+function refreshStreakDataNote() {
+  const el = document.getElementById('streakDataNote');
+  if (!el) return;
+  if (!TRIPS_ROWS.length) { el.textContent = 'Carga el baseline para ver si trae datos de cancelaciones de drivers.'; return; }
+  const withGrabs = TRIPS_ROWS.some(r => r.grabs > 0);
+  el.innerHTML = withGrabs
+    ? 'Baseline con grabs y cancelaciones de drivers: el burn usa los escenarios bajo/base/alto.'
+    : '<span class="error">Este baseline no trae grabs/cancelaciones (archivos streak_*.csv): el burn se queda en el techo.</span>';
+}
 document.querySelectorAll('#incentiveTypeSwitch .switch-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     INCENTIVE_TYPE = btn.dataset.type;
@@ -3668,8 +3810,12 @@ document.querySelectorAll('#incentiveTypeSwitch .switch-btn').forEach(btn => {
     document.getElementById('guaranteeTierWrap').style.display = INCENTIVE_TYPE === 'guarantee' ? '' : 'none';
     document.getElementById('multiplierTierWrap').style.display = INCENTIVE_TYPE === 'multiplier' ? '' : 'none';
     const isCheckin = INCENTIVE_TYPE === 'checkin';
+    const isStreak = INCENTIVE_TYPE === 'streak';
+    document.getElementById('streakTierWrap').style.display = isStreak ? '' : 'none';
+    refreshStreakDataNote();
     document.getElementById('checkinTierWrap').style.display = isCheckin ? '' : 'none';
-    document.getElementById('optModuleWrap').style.display = isCheckin ? 'none' : '';
+    // The budget optimizer doesn't model Check in or Streak; Streak keeps its Magellan export.
+    document.getElementById('optModuleWrap').style.display = (isCheckin || isStreak) ? 'none' : '';
     document.getElementById('magellanBody').style.display = isCheckin ? 'none' : '';
     document.getElementById('magellanDisabledNote').style.display = isCheckin ? '' : 'none';
     document.getElementById('optRptFloorBox').style.display = INCENTIVE_TYPE === 'dxgy' ? '' : 'none';
@@ -3783,7 +3929,12 @@ function roundNiceFloor(value) {
 }
 
 function setTiersForType(type, tiersArr) {
-  if (type === 'guarantee') {
+  if (type === 'streak') {
+    if (tiersArr[0]) {
+      document.getElementById('streakTripsInput').value = tiersArr[0].min_trips;
+      document.getElementById('streakRewardInput').value = tiersArr[0].reward;
+    }
+  } else if (type === 'guarantee') {
     document.getElementById('guaranteeTierTbody').innerHTML = '';
     guaranteeTierCount = 0;
     tiersArr.forEach(t => addGuaranteeTierRow(t.min_trips, t.reward));
@@ -4223,6 +4374,14 @@ async function runCalculation() {
     }
   }
 
+  if (INCENTIVE_TYPE === 'streak') {
+    const sk = streakInputs();
+    if (!(sk.reward > 0) || !(sk.sample > 0)) {
+      document.getElementById('calcStatus').innerHTML = '<span class="error">Streak: el reward por ronda y el % de muestra deben ser mayores a 0.</span>';
+      return;
+    }
+  }
+
   document.getElementById('calcStatus').textContent = 'Calculando...';
   document.getElementById('calcBtn').disabled = true;
 
@@ -4236,6 +4395,8 @@ async function runCalculation() {
       condition: parseFloat(document.getElementById('checkinConditionInput').value) || 0,
       rewards: [...document.querySelectorAll('#checkinTierTbody .checkin-reward')].map(i => parseFloat(i.value) || 0),
     };
+  } else if (INCENTIVE_TYPE === 'streak') {
+    tiers = collectCurrentTiers();
   } else if (INCENTIVE_TYPE === 'guarantee') {
     tiers = readCumulativeTiers('#guaranteeTierTbody', '.guarantee-tier-min', '.guarantee-tier-amount');
   } else if (INCENTIVE_TYPE === 'multiplier') {
@@ -4268,19 +4429,23 @@ async function runCalculation() {
       incrementality,
       JSON.stringify(selectedDates),
       INCENTIVE_TYPE,
-      multiplierMode()
+      multiplierMode(),
+      INCENTIVE_TYPE === 'streak' ? streakInputs().sample : 100
     );
     const result = JSON.parse(resultJson);
     fn.destroy();
 
     if (result.error) throw new Error(result.error);
 
-    LAST_TIER_RESULT = { report: result.report, tier_defs: result.tier_defs || [], tier_stats: result.tier_stats || {}, incentive_type: INCENTIVE_TYPE, multiplier_mode: multiplierMode() };
+    LAST_TIER_RESULT = { report: result.report, tier_defs: result.tier_defs || [], tier_stats: result.tier_stats || {}, incentive_type: INCENTIVE_TYPE, multiplier_mode: multiplierMode(), streak: result.streak || null };
     renderReport(result.report, currency);
     renderMeta(result.meta);
     applyPendingCohorts();
 
     document.getElementById('calcStatus').textContent = 'Cálculo actualizado.' +
+      (INCENTIVE_TYPE === 'streak' && result.streak && !result.streak.has_grabs
+        ? ' Ojo: el baseline no trae cancelaciones de drivers (streak_*.csv), así que los tres escenarios son iguales al techo.'
+        : '') +
       (INCENTIVE_TYPE === 'checkin' && tiers.rewards.length > selectedDates.length
         ? ` Ojo: configuraste ${tiers.rewards.length} días de reward pero solo hay ${selectedDates.length} fechas incluidas, así que los últimos no se pueden alcanzar.`
         : '');
@@ -4372,6 +4537,7 @@ function renderTierBreakdown() {
   const scope = document.getElementById('tierBreakdownScope');
   const note = document.getElementById('tierBreakdownNote');
   const r = LAST_TIER_RESULT;
+  renderStreakScenarios();
   if (!r || !r.tier_defs.length) { head.innerHTML = ''; body.innerHTML = ''; scope.textContent = ''; note.textContent = ''; return; }
 
   const checked = [...document.querySelectorAll('.cohort-check:checked')].map(c => c.closest('tr').dataset.cohort);
@@ -4391,7 +4557,9 @@ function renderTierBreakdown() {
   });
   const totalBurn = burn.reduce((a, b) => a + b, 0);
 
-  head.innerHTML = r.incentive_type === 'checkin'
+  head.innerHTML = r.incentive_type === 'streak'
+    ? '<tr><th>Ronda</th><th>Viajes por ronda</th><th>Reward por ronda</th><th># drv con al menos 1 ronda (base)</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn (base, muestra)</th><th>% del burn</th></tr>'
+    : r.incentive_type === 'checkin'
     ? '<tr><th>Día completado</th><th>Condición</th><th>Reward</th><th># drv que lo alcanzan</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn</th><th>% del burn</th></tr>'
     : r.incentive_type === 'multiplier'
     ? '<tr><th>Tier</th><th>Trips de la etapa</th><th>% / Cap</th><th># drv que lo alcanzan</th><th>Win rate (% del cohort)</th><th>% de activos</th><th>Burn</th><th>% del burn</th></tr>'
@@ -4408,10 +4576,30 @@ function renderTierBreakdown() {
       <td>${fmtMoney(burn[i])} ${currency}</td>
       <td>${totalBurn ? fmtPct(burn[i] / totalBurn) : '-'}</td></tr>`;
   }).join('') + `<tr><td colspan="${r.incentive_type === 'multiplier' ? 6 : 6}" style="text-align:right; font-weight:700;">Total</td><td>${fmtMoney(totalBurn)} ${currency}</td><td>${totalBurn ? '100.0%' : '-'}</td></tr>`;
-  note.textContent = r.incentive_type === 'guarantee'
+  note.textContent = r.incentive_type === 'streak'
+    ? 'Streak: el burn base cuenta las rondas (viajes proyectados / N) solo de drivers con al menos 98% de aceptaciones sin cancelar; el burn ya está escalado al % de muestra. No incluye rechazos ni desconexiones (falta DAR real), así que el techo real es algo menor.'
+    : r.incentive_type === 'guarantee'
     ? 'Garantizado: "lo alcanzan" cuenta drivers que llegan al tier; el burn (monto garantizado menos lo ya ganado) se atribuye al tier más alto que alcanzó cada driver.'
     : (r.incentive_type === 'multiplier' ? (r.multiplier_mode === 'per_trip' ? 'Multiplier (pago por viaje): "lo alcanzan" cuenta los drivers con al menos 1 trip dentro de la etapa; el burn es el % sobre los trips que hicieron en ella, con el tope de la etapa.' : 'Multiplier (al completar): el burn de cada etapa es el premio que pagan los drivers que la completan.')
     : (r.incentive_type === 'checkin' ? 'Check in: "lo alcanzan" cuenta los drivers que cumplieron la condición al menos ese número de días; el burn es el reward de ese día por cada uno de ellos.' : ''));
+}
+
+// Streak: techo vs escenarios bajo/base/alto for the cohorts checked (all when none is checked).
+function renderStreakScenarios() {
+  const box = document.getElementById('streakScenarioBox');
+  const r = LAST_TIER_RESULT;
+  if (!r || r.incentive_type !== 'streak' || !r.streak) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const checked = [...document.querySelectorAll('.cohort-check:checked')].map(c => c.closest('tr').dataset.cohort);
+  const rows = r.report.filter(x => !checked.length || checked.includes(x.cohort));
+  const sum = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
+  const currency = document.getElementById('currencyInput').value || '';
+  const st = r.streak;
+  const clean = st.agg_clean_rate == null ? 'sin dato' : fmtPct(st.agg_clean_rate);
+  box.style.display = '';
+  box.innerHTML = `<b>Streak</b> · ${st.n} viajes por ronda · ${fmtMoney(st.reward)} ${currency} por ronda · muestra ${st.sample_pct}% del cohort<br>` +
+    `Burn en la muestra: <b>base ${fmtMoney(sum('total_cost'))}</b> | bajo ${fmtMoney(sum('cost_low'))} | alto ${fmtMoney(sum('cost_high'))} | techo ${fmtMoney(sum('cost_ceiling'))} ${currency}` +
+    ` · sin cancelaciones de driver (agregado): ${clean}` +
+    (st.has_grabs ? '' : ' · <span class="error">sin datos de cancelaciones: todo igual al techo</span>');
 }
 
 function updateSubtotal() {
