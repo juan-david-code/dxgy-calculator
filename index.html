@@ -211,6 +211,26 @@
     padding: 2px 10px; font-size: 20px; line-height: 1; border-radius: 999px;
   }
   .modal-close:hover { background: var(--danger-bg); color: var(--danger); transform: none; }
+
+  /* Timeline por hora: una fila por incentivo, 24 columnas de hora, un bloque por franja. */
+  .tl-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); margin-top: 10px; }
+  .tl-row { display: grid; grid-template-columns: 200px repeat(24, minmax(56px, 1fr)); min-width: 1560px; align-items: stretch; }
+  .tl-row > div { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); font-size: 11px; display: flex; align-items: center; justify-content: center; min-height: 34px; }
+  .tl-row > .tl-label { justify-content: flex-start; padding: 4px 10px; position: sticky; left: 0; background: var(--card); z-index: 2; flex-direction: column; align-items: flex-start; text-align: left; }
+  .tl-row > .tl-label small { color: var(--ink-soft); font-size: 10px; }
+  .tl-head > div { background: #FAF9FD; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+  .tl-head > .tl-label { cursor: default; }
+  .tl-burn > div { font-weight: 700; font-size: 10px; flex-direction: column; line-height: 1.15; cursor: pointer; }
+  .tl-burn > .tl-label { background: var(--orange-light); cursor: default; }
+  .tl-row > .tl-block { margin: 4px 3px; border: 0; border-radius: 8px; color: #fff; padding: 4px 8px; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; line-height: 1.2; overflow: hidden; cursor: pointer; min-height: 56px; }
+  .tl-row > .tl-label, .tl-row > .tl-block { grid-row: 1; }
+  .tl-block b { font-size: 11px; }
+  .tl-block span { font-size: 10px; opacity: 0.95; overflow-wrap: anywhere; }
+  .tl-block span b { font-size: 10px; }
+  .tl-block.tl-nobudget { opacity: 0.55; }
+  .tl-sel { box-shadow: inset 0 0 0 2px var(--ink); }
+  .tl-detail { margin-top: 12px; font-size: 13px; }
+  .tl-detail table { margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -511,7 +531,19 @@
   </div>
 
   <div class="panel">
-    <div class="black-bar">4. SUBIR A MAGELLAN</div>
+    <div class="black-bar">4. TIMELINE POR HORA</div>
+    <div class="meta-line">Incentivos del carrito que corren en el día elegido. Cada cuadro muestra el tipo, los cohorts y el burn total del incentivo, y abarca las horas configuradas. Arriba de cada hora está el burn acumulado; toca una hora para ver el detalle.</div>
+    <div class="row-inline">
+      <label>Día <select id="tlDaySelect"></select></label>
+    </div>
+    <div id="tlSummary" class="meta-line" style="font-weight:600;"></div>
+    <div class="tl-scroll"><div id="tlGrid"></div></div>
+    <div id="tlEmptyMsg" class="meta-line">Agrega incentivos al carrito para verlos aquí.</div>
+    <div id="tlDetail" class="tl-detail"></div>
+  </div>
+
+  <div class="panel">
+    <div class="black-bar">5. SUBIR A MAGELLAN</div>
     <div id="magellanDisabledNote" class="meta-line" style="display:none;">Check in no se puede subir a Magellan por archivo (plantilla Excel/CSV), así que esta función está deshabilitada para este tipo de incentivo. Cambia a DxGy, Garantizado o Multiplier para armar el carrito.</div>
     <div id="magellanBody">
     <div class="meta-line">Arma la campaña con la configuración actual (tipo de incentivo, tiers) y agrégala al carrito.</div>
@@ -1457,6 +1489,7 @@ function renderCart() {
     });
   });
   updateCartCount();
+  renderTimeline();
 }
 
 // Editing a cart item loads it back into the calculator (same as Historial › Editar); the next
@@ -2649,6 +2682,143 @@ document.getElementById('cartModalOverlay').addEventListener('click', (e) => {
   if (e.target.id === 'cartModalOverlay') closeCartModal();
 });
 
+// ---------- Timeline por hora (panel entre el reporte y Magellan) ----------
+const TL_TYPE_COLOR = { dxgy: '#FF6A00', guarantee: '#3B82F6', multiplier: '#10B981', streak: '#8B5CF6' };
+const TL = { day: '', hour: null };
+
+function tlItemDays(item) {
+  const { start, end } = parseRewardPeriod(item.rewardPeriod);
+  if (!start) return [];
+  const days = [];
+  const last = daysBetweenYmd(start, end || start);
+  for (let i = 0; i <= last; i++) days.push(addDaysYmd(start, i));
+  return days;
+}
+
+// Hour ranges are inclusive on both ends ("06-09" = 06:00-09:59). A range whose start is after
+// its end wraps past midnight, so it is drawn as two blocks (start..23 and 0..end).
+function tlItemSegments(item) {
+  const segs = [];
+  ((item.snapshot && item.snapshot.hourRanges) || []).forEach(([s, e]) => {
+    if (s <= e) segs.push([s, e]);
+    else { segs.push([s, 23]); segs.push([0, e]); }
+  });
+  return segs;
+}
+
+function tlItemHours(item) {
+  const hours = new Set();
+  tlItemSegments(item).forEach(([s, e]) => { for (let h = s; h <= e; h++) hours.add(h); });
+  return hours;
+}
+
+// One burn per incentive is all the cart stores, so it is spread evenly over its days and hours.
+function tlBurnPerHour(item, nDays, nHours) {
+  const snap = item.snapshot || {};
+  if (snap.forecastBurn === null || snap.forecastBurn === undefined || !nDays || !nHours) return null;
+  return snap.forecastBurn / nDays / nHours;
+}
+
+function tlCohortsText(item) {
+  return ((item.snapshot && item.snapshot.cohorts) || []).join(', ') || '(sin cohorts)';
+}
+
+function tlMoney(v, currency) { return `${fmtMoney(Math.round(v))}${currency ? ' ' + currency : ''}`; }
+
+// Compact money for the narrow burn row: 12.3k / 1.2M.
+function fmtCompact(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+  if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k';
+  return String(Math.round(v));
+}
+
+function tlRenderDaySelect() {
+  const sel = document.getElementById('tlDaySelect');
+  const days = [...new Set(CART.flatMap(tlItemDays))].sort();
+  sel.innerHTML = days.map(d => `<option value="${d}">${d} (${WEEKDAY_ES[weekdayOfYmd(d)]})</option>`).join('');
+  if (!days.includes(TL.day)) { TL.day = days[0] || ''; TL.hour = null; }
+  sel.value = TL.day;
+}
+
+function renderTimeline() {
+  tlRenderDaySelect();
+  const items = CART.filter(it => tlItemDays(it).includes(TL.day));
+  document.getElementById('tlEmptyMsg').style.display = items.length ? 'none' : '';
+  document.getElementById('tlGrid').parentElement.style.display = items.length ? '' : 'none';
+
+  // Burn stacked per hour, one running total per currency.
+  const perHour = Array.from({ length: 24 }, () => ({ byCur: {}, items: [] }));
+  let missing = 0;
+  items.forEach(it => {
+    const hours = tlItemHours(it);
+    const bph = tlBurnPerHour(it, tlItemDays(it).length, hours.size);
+    if (bph === null) missing++;
+    const cur = (it.snapshot && it.snapshot.currency) || '';
+    hours.forEach(h => {
+      perHour[h].items.push({ item: it, burn: bph, currency: cur });
+      if (bph !== null) perHour[h].byCur[cur] = (perHour[h].byCur[cur] || 0) + bph;
+    });
+  });
+  const totalOf = p => Object.values(p.byCur).reduce((a, v) => a + v, 0);
+  const maxTotal = Math.max(0, ...perHour.map(totalOf));
+  const burnText = p => Object.entries(p.byCur).map(([cur, v]) => tlMoney(v, cur)).join(' + ');
+
+  const dayBurn = {};
+  perHour.forEach(p => Object.entries(p.byCur).forEach(([cur, v]) => { dayBurn[cur] = (dayBurn[cur] || 0) + v; }));
+  document.getElementById('tlSummary').textContent = items.length
+    ? `${items.length} incentivo(s) el ${TL.day} · burn del día (estimado): ${Object.entries(dayBurn).map(([c, v]) => tlMoney(v, c)).join(' + ') || '-'}`
+      + (missing ? ` — ${missing} sin burn calculado` : '')
+    : '';
+
+  const sel = h => (TL.hour === h ? 'tl-sel' : '');
+  let html = `<div class="tl-row tl-head"><div class="tl-label">Hora</div>${perHour.map((_, h) => `<div class="${sel(h)}" data-hour="${h}">${pad2(h)}</div>`).join('')}</div>`;
+  html += `<div class="tl-row tl-burn"><div class="tl-label">Burn acumulado</div>${perHour.map((p, h) => {
+    const bg = totalOf(p) ? `background: rgba(255,106,0,${(0.12 + 0.55 * totalOf(p) / maxTotal).toFixed(2)});` : '';
+    const lines = Object.entries(p.byCur).map(([cur, v]) => `<span>${escHtml(fmtCompact(v))}</span>`).join('');
+    return `<div class="${sel(h)}" data-hour="${h}" style="${bg}" title="${escHtml(burnText(p) || 'sin burn')}">${lines || '<span class="muted">-</span>'}<span class="muted" style="font-weight:400;">${p.items.length ? p.items.length + ' inc.' : ''}</span></div>`;
+  }).join('')}</div>`;
+
+  items.forEach(it => {
+    const bph = tlBurnPerHour(it, tlItemDays(it).length, tlItemHours(it).size);
+    const cur = (it.snapshot && it.snapshot.currency) || '';
+    const typeLabel = MAGELLAN_TYPE_LABEL[it.incentiveType] || it.incentiveType;
+    const label = `<div class="tl-label"><span>${escHtml(it.remark || typeLabel)}</span><small>${escHtml(it.rewardPeriod)}</small></div>`;
+    // Total burn of the incentive as saved in the cart (whole Reward Period, all its hour ranges).
+    const total = it.snapshot && it.snapshot.forecastBurn;
+    const totalText = total === null || total === undefined ? 'sin burn calculado' : `Total: ${tlMoney(total, cur)}`;
+    const blocks = tlItemSegments(it).map(([s, e]) => {
+      const tip = `${typeLabel} · ${tlCohortsText(it)} · ${pad2(s)}:00-${pad2(e)}:59 · ${totalText} · ` + (bph === null ? 'sin burn por hora' : `~${tlMoney(bph, cur)} por hora`);
+      return `<div class="tl-block${bph === null ? ' tl-nobudget' : ''}" data-hour="${s}" style="grid-column: ${s + 2} / ${e + 3}; background:${TL_TYPE_COLOR[it.incentiveType] || '#999'};" title="${escHtml(tip)}"><b>${escHtml(typeLabel)}</b><span>${escHtml(tlCohortsText(it))}</span><span><b>${escHtml(totalText)}</b></span></div>`;
+    }).join('');
+    html += `<div class="tl-row">${label}${blocks}</div>`;
+  });
+  document.getElementById('tlGrid').innerHTML = html;
+  document.querySelectorAll('#tlGrid [data-hour]').forEach(el => el.addEventListener('click', () => {
+    const h = Number(el.dataset.hour);
+    TL.hour = TL.hour === h ? null : h;
+    renderTimeline();
+  }));
+
+  tlRenderDetail(perHour);
+}
+
+function tlRenderDetail(perHour) {
+  const box = document.getElementById('tlDetail');
+  if (TL.hour === null) { box.innerHTML = '<span class="muted">Toca una hora o un cuadro para ver qué incentivos, cohorts y burn hay puestos ahí.</span>'; return; }
+  const p = perHour[TL.hour];
+  const total = Object.entries(p.byCur).map(([cur, v]) => tlMoney(v, cur)).join(' + ') || 'sin burn calculado';
+  let html = `<b>${pad2(TL.hour)}:00-${pad2(TL.hour)}:59 · ${TL.day}</b> — ${p.items.length} incentivo(s) · burn acumulado ~${escHtml(total)}`;
+  if (p.items.length) {
+    html += '<table><thead><tr><th>Tipo</th><th>Cohorts</th><th>Reward Period</th><th>Reglas</th><th>Burn en esta hora (est.)</th></tr></thead><tbody>'
+      + p.items.map(({ item, burn, currency }) => `<tr><td>${escHtml(MAGELLAN_TYPE_LABEL[item.incentiveType] || item.incentiveType)}</td><td style="text-align:left;">${escHtml(tlCohortsText(item))}</td><td>${escHtml(item.rewardPeriod)}</td><td style="text-align:left; font-size:11px;">${escHtml(item.eventRules)}</td><td style="white-space:nowrap;">${burn === null ? '<span class="muted">sin burn</span>' : escHtml(tlMoney(burn, currency))}</td></tr>`).join('')
+      + '</tbody></table>';
+  }
+  box.innerHTML = html;
+}
+
+document.getElementById('tlDaySelect').addEventListener('change', (e) => { TL.day = e.target.value; TL.hour = null; renderTimeline(); });
+
 // ---------- T&Cs modal ----------
 function openTncModal() {
   renderTncCitySelect();
@@ -2690,6 +2860,7 @@ document.getElementById('resetTncBtn').addEventListener('click', () => {
 
 updateMagellanCityDisplay();
 updateCartCount();
+renderTimeline();
 initRewardPeriodPicker();
 initPush1SendTimePicker();
 initPush2SendTimePicker();
