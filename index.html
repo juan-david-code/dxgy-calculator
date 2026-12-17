@@ -2741,6 +2741,35 @@ function tlRenderDaySelect() {
   sel.value = TL.day;
 }
 
+// Rows of the timeline. Incentives with the same set of cohorts share a lane while their hours do
+// not overlap; a new lane for that cohort is only opened when every existing lane already has an
+// incentive in some of those hours. Lanes are then ordered by the first hour they start. Incentives
+// without cohorts (e.g. DRV ID lists) are never merged, since there is nothing to group them by.
+function tlBuildLanes(items) {
+  const startOf = it => { const h = [...tlItemHours(it)]; return h.length ? Math.min(...h) : 24; };
+  const groups = new Map();
+  items.forEach((it, i) => {
+    const cohorts = (it.snapshot && it.snapshot.cohorts) || [];
+    const key = cohorts.length ? [...cohorts].sort().join('|') : `__solo${i}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
+  });
+  const lanes = [];
+  groups.forEach(group => {
+    const byStart = [...group].sort((a, b) => startOf(a) - startOf(b));
+    const groupLanes = [];
+    byStart.forEach(it => {
+      const hours = tlItemHours(it);
+      let lane = groupLanes.find(l => ![...hours].some(h => l.hours.has(h)));
+      if (!lane) { lane = { items: [], hours: new Set() }; groupLanes.push(lane); }
+      lane.items.push(it);
+      hours.forEach(h => lane.hours.add(h));
+    });
+    groupLanes.forEach(l => lanes.push({ items: l.items, start: Math.min(...l.items.map(startOf)) }));
+  });
+  return lanes.sort((a, b) => a.start - b.start).map(l => l.items);
+}
+
 function renderTimeline() {
   tlRenderDaySelect();
   const items = CART.filter(it => tlItemDays(it).includes(TL.day));
@@ -2779,17 +2808,23 @@ function renderTimeline() {
     return `<div class="${sel(h)}" data-hour="${h}" style="${bg}" title="${escHtml(burnText(p) || 'sin burn')}">${lines || '<span class="muted">-</span>'}<span class="muted" style="font-weight:400;">${p.items.length ? p.items.length + ' inc.' : ''}</span></div>`;
   }).join('')}</div>`;
 
-  items.forEach(it => {
-    const bph = tlBurnPerHour(it, tlItemDays(it).length, tlItemHours(it).size);
-    const cur = (it.snapshot && it.snapshot.currency) || '';
-    const typeLabel = MAGELLAN_TYPE_LABEL[it.incentiveType] || it.incentiveType;
-    const label = `<div class="tl-label"><span>${escHtml(it.remark || typeLabel)}</span><small>${escHtml(it.rewardPeriod)}</small></div>`;
-    // Total burn of the incentive as saved in the cart (whole Reward Period, all its hour ranges).
-    const total = it.snapshot && it.snapshot.forecastBurn;
-    const totalText = total === null || total === undefined ? 'sin burn calculado' : `Total: ${tlMoney(total, cur)}`;
-    const blocks = tlItemSegments(it).map(([s, e]) => {
-      const tip = `${typeLabel} · ${tlCohortsText(it)} · ${pad2(s)}:00-${pad2(e)}:59 · ${totalText} · ` + (bph === null ? 'sin burn por hora' : `~${tlMoney(bph, cur)} por hora`);
-      return `<div class="tl-block${bph === null ? ' tl-nobudget' : ''}" data-hour="${s}" style="grid-column: ${s + 2} / ${e + 3}; background:${TL_TYPE_COLOR[it.incentiveType] || '#999'};" title="${escHtml(tip)}"><b>${escHtml(typeLabel)}</b><span>${escHtml(tlCohortsText(it))}</span><span><b>${escHtml(totalText)}</b></span></div>`;
+  tlBuildLanes(items).forEach(laneItems => {
+    // A lane can hold several incentives of the same cohort as long as their hours do not overlap.
+    const uniq = arr => [...new Set(arr.filter(Boolean))];
+    const labelMain = uniq(laneItems.map(it => it.remark)).join(' · ') || (MAGELLAN_TYPE_LABEL[laneItems[0].incentiveType] || laneItems[0].incentiveType);
+    const labelSub = uniq(laneItems.map(it => it.rewardPeriod)).join(' · ');
+    const label = `<div class="tl-label"><span>${escHtml(labelMain)}</span><small>${escHtml(labelSub)}</small></div>`;
+    const blocks = laneItems.map(it => {
+      const bph = tlBurnPerHour(it, tlItemDays(it).length, tlItemHours(it).size);
+      const cur = (it.snapshot && it.snapshot.currency) || '';
+      const typeLabel = MAGELLAN_TYPE_LABEL[it.incentiveType] || it.incentiveType;
+      // Total burn of the incentive as saved in the cart (whole Reward Period, all its hour ranges).
+      const total = it.snapshot && it.snapshot.forecastBurn;
+      const totalText = total === null || total === undefined ? 'sin burn calculado' : `Total: ${tlMoney(total, cur)}`;
+      return tlItemSegments(it).map(([s, e]) => {
+        const tip = `${typeLabel} · ${tlCohortsText(it)} · ${pad2(s)}:00-${pad2(e)}:59 · ${totalText} · ` + (bph === null ? 'sin burn por hora' : `~${tlMoney(bph, cur)} por hora`);
+        return `<div class="tl-block${bph === null ? ' tl-nobudget' : ''}" data-hour="${s}" style="grid-column: ${s + 2} / ${e + 3}; background:${TL_TYPE_COLOR[it.incentiveType] || '#999'};" title="${escHtml(tip)}"><b>${escHtml(typeLabel)}</b><span>${escHtml(tlCohortsText(it))}</span><span><b>${escHtml(totalText)}</b></span></div>`;
+      }).join('');
     }).join('');
     html += `<div class="tl-row">${label}${blocks}</div>`;
   });
